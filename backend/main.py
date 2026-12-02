@@ -46,7 +46,7 @@ FRONTEND_DIR = BASE_DIR / "frontend"
 async def lifespan(_: FastAPI):
     seed_if_empty()
     yield
-
+seed_if_empty()
 
 app = FastAPI(
     title="N=1 Causal Fieldbook",

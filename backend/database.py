@@ -6,10 +6,12 @@ import uuid
 from pathlib import Path
 
 from .schemas import DailyEntry, DailyEntryCreate, MicroExperiment, SubjectCreate, SubjectSummary
-
-
-DB_PATH = Path(__file__).resolve().parent.parent / "data" / "fieldbook.db"
-
+import os
+DB_PATH = (
+    Path("/tmp/fieldbook.db")
+    if os.getenv("VERCEL")
+    else Path(__file__).resolve().parent.parent / "data" / "fieldbook.db"
+)
 
 def get_connection(db_path: Path = DB_PATH) -> sqlite3.Connection:
     db_path.parent.mkdir(parents=True, exist_ok=True)
