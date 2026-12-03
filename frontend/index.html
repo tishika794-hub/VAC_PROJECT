@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Habit Detective — Find What Truly Affects Your Day</title>
+  <title>Habit Detective AI — Agentic Habit Tracker</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
@@ -11,172 +11,149 @@
 </head>
 <body>
   <div class="app-shell">
-    <!-- TOP HEADER BAR -->
+    <!-- TOP HEADER -->
     <header class="topbar">
       <div class="brand">
         <div class="brand-logo" aria-hidden="true">✦</div>
         <div>
-          <h1 class="brand-name">Habit Detective</h1>
-          <p class="brand-sub">Separates real triggers from false alarms in your daily routine</p>
+          <h1 class="brand-name">Habit Detective AI</h1>
+          <p class="brand-sub">Your conversational AI habit scientist—tracks, discovers triggers &amp; runs experiments</p>
         </div>
       </div>
 
       <div class="topbar-actions">
+        <span id="llmStatusPill" class="badge badge-indigo">Checking AI...</span>
         <label class="toggle-pill" title="Toggle statistical metrics (β, p-value, FDR q-value)">
           <input type="checkbox" id="mathModeToggle" />
-          <span>Show ML Math</span>
+          <span>ML Math</span>
         </label>
-        <button id="apiSettingsBtn" class="btn btn-soft" type="button">🔑 Gemini Key</button>
+        <button id="apiSettingsBtn" class="btn btn-soft" type="button">🔑 AI Key</button>
         <button id="newSubjectBtn" class="btn btn-soft" type="button">+ New Tracker</button>
-        <button id="runAgentBtn" class="btn btn-primary" type="button">↻ Re-Analyze</button>
       </div>
     </header>
 
-    <!-- COLORFUL PERSONA SWITCHER + NAV TABS -->
+    <!-- PERSONA PILLS + TABS -->
     <section class="switcher-bar">
       <div id="personaPills" class="persona-pills"></div>
       <nav class="nav-tabs" aria-label="Views">
-        <button class="nav-tab active" data-tab="lab" type="button">🔍 Insights</button>
+        <button class="nav-tab active" data-tab="lab" type="button">💬 AI Agent &amp; Tracker</button>
         <button class="nav-tab" data-tab="ledger" type="button">📅 Daily Log &amp; CSV</button>
-        <button class="nav-tab" data-tab="benchmark" type="button">📊 Why It Works</button>
+        <button class="nav-tab" data-tab="benchmark" type="button">📊 Accuracy Proof</button>
       </nav>
     </section>
 
-    <!-- TAB 1: INSIGHTS DASHBOARD -->
+    <!-- TAB 1: AI-FIRST AGENTIC HABIT TRACKER -->
     <main id="tab-lab" class="tab-panel active">
-      <!-- HERO BANNER FOR SELECTED SUBJECT -->
-      <section class="hero-card">
-        <div class="hero-main">
-          <div class="hero-badges">
-            <span id="powerBadge" class="badge badge-mint">45 Days Logged</span>
-            <span id="analysisModeTag" class="badge badge-indigo">Causal AI Ready</span>
-          </div>
-          <h2 id="subjectGoal" class="hero-question">Loading subject...</h2>
-          <p id="executiveSummary" class="hero-summary">
-            Analyzing your daily timeline to separate real causes from coincidences...
-          </p>
-        </div>
-        <div class="hero-metric-box">
-          <span class="metric-label">TRACKING</span>
-          <div id="subjectTarget" class="metric-title">—</div>
-          <div id="avgScoreValue" class="metric-big">—</div>
-          <div id="avgScoreNote" class="metric-sub">45-day average</div>
-        </div>
-      </section>
-
-      <!-- INTERACTIVE AGENTIC AI COPILOT (REACT TOOL-CALLING LOOP) -->
-      <section class="card copilot-card">
-        <div class="card-head">
-          <div>
-            <h3 class="card-title">🤖 Ask the Causal AI Agent (Live Tool-Calling ReAct Loop)</h3>
-            <p class="card-desc">Ask any question or run a "What-If" simulation—watch the agent think, choose ML tools, inspect evidence, and reflect live.</p>
-          </div>
-          <span id="copilotModeBadge" class="badge badge-indigo">ReAct Agent Ready</span>
-        </div>
-
-        <form id="copilotForm" class="copilot-input-row">
-          <input id="copilotQuestion" type="text" class="ui-input" placeholder="Ask e.g. 'Is coffee really hurting my sleep, or is it stress?' or 'What if I cut screen time to 15 mins?'" required />
-          <button id="copilotAskBtn" type="submit" class="btn btn-primary">Ask Agent →</button>
-        </form>
-
-        <div id="copilotPromptChips" class="copilot-chips"></div>
-
-        <div id="copilotStreamBox" class="copilot-stream" style="display:none;">
-          <div id="copilotSteps" class="copilot-steps"></div>
-          <div id="copilotFinalAnswer" class="copilot-answer" style="display:none;"></div>
-          <div id="copilotFollowups" class="copilot-followups"></div>
-        </div>
-      </section>
-
-      <!-- 3 COLORFUL AT-A-GLANCE VERDICT BUCKETS -->
-      <section class="verdict-trio">
-        <div class="verdict-card verdict-green">
-          <div class="verdict-head">
-            <span class="verdict-icon">✅</span>
-            <div>
-              <h3>Real Triggers Found</h3>
-              <p>Proven to directly affect your outcome</p>
+      <div class="agent-first-grid">
+        <!-- LEFT / PRIMARY: CONVERSATIONAL AI HABIT AGENT -->
+        <section class="card chat-shell">
+          <div class="chat-header">
+            <div class="chat-title-wrap">
+              <div class="agent-avatar">✦</div>
+              <div>
+                <h2 id="subjectGoal" class="chat-title">Habit AI Agent</h2>
+                <div class="chat-meta">
+                  <span id="powerBadge" class="badge badge-mint">45 Days</span>
+                  <span id="subjectTargetBadge" class="badge badge-soft">Tracking: —</span>
+                </div>
+              </div>
             </div>
+            <button id="clearChatBtn" class="btn btn-soft small" type="button">New Chat</button>
           </div>
-          <div id="bucketConfirmed" class="verdict-items"></div>
-        </div>
 
-        <div class="verdict-card verdict-amber">
-          <div class="verdict-head">
-            <span class="verdict-icon">🎭</span>
-            <div>
-              <h3>False Alarms</h3>
-              <p>Looked guilty, but another habit caused it</p>
+          <!-- CONVERSATION THREAD (NO THOUGHT/TOOL DEBUG NOISE) -->
+          <div id="chatMessages" class="chat-messages"></div>
+
+          <!-- SUGGESTED PROMPTS -->
+          <div id="copilotPromptChips" class="copilot-chips"></div>
+
+          <!-- CHAT COMPOSER -->
+          <form id="copilotForm" class="chat-composer">
+            <input
+              id="copilotQuestion"
+              type="text"
+              class="ui-input chat-input"
+              placeholder="Ask anything, log today ('log today: slept 7h, score 8/10'), or simulate a change..."
+              required
+            />
+            <button id="copilotAskBtn" type="submit" class="btn btn-primary">Send ✦</button>
+          </form>
+        </section>
+
+        <!-- RIGHT / COMPANION: LIVE HABIT TRACKER DASHBOARD -->
+        <aside class="tracker-col">
+          <!-- 3 COMPACT COLORFUL VERDICT CARDS -->
+          <section class="verdict-stack">
+            <div class="verdict-card verdict-green">
+              <div class="verdict-head">
+                <span class="verdict-icon">✅</span>
+                <div>
+                  <h3>Real Triggers</h3>
+                  <p>Proven to move your score</p>
+                </div>
+              </div>
+              <div id="bucketConfirmed" class="verdict-items"></div>
             </div>
-          </div>
-          <div id="bucketConfounded" class="verdict-items"></div>
-        </div>
 
-        <div class="verdict-card verdict-violet">
-          <div class="verdict-head">
-            <span class="verdict-icon">🧪</span>
-            <div>
-              <h3>Needs a Quick Test</h3>
-              <p>Habits that always happen together</p>
+            <div class="verdict-card verdict-amber">
+              <div class="verdict-head">
+                <span class="verdict-icon">🎭</span>
+                <div>
+                  <h3>False Alarms</h3>
+                  <p>Coincidences explained away</p>
+                </div>
+              </div>
+              <div id="bucketConfounded" class="verdict-items"></div>
             </div>
-          </div>
-          <div id="bucketExperiment" class="verdict-items"></div>
-        </div>
-      </section>
+          </section>
 
-      <!-- MAIN 2-COLUMN WORKSPACE -->
-      <div class="workspace-grid">
-        <!-- LEFT: CHART + HABIT BREAKDOWN -->
-        <div class="main-col">
-          <!-- COLORFUL TIMELINE CHART -->
+          <!-- LIVE SCORE CHART -->
           <section class="card">
             <div class="card-head">
               <div>
-                <h3 class="card-title">Your Daily Score Over Time</h3>
-                <p class="card-desc">Hover any dot to inspect that day's note. Dashed flags mark sudden routine shifts.</p>
+                <h3 class="card-title">Score Trajectory</h3>
+                <p class="card-desc" id="avgScoreLine">Hover any dot to inspect that day</p>
               </div>
               <div id="timelineLegend" class="chart-legend"></div>
             </div>
             <div id="timelineChartWrap" class="chart-box"></div>
             <div id="timelineHoverReadout" class="hover-banner">
-              👆 Move your mouse over any day on the chart to see what happened that day.
+              👆 Hover a day on the chart to inspect its score &amp; note.
             </div>
           </section>
 
-          <!-- HABIT-BY-HABIT SIMPLE IMPACT CARDS -->
+          <!-- 6-DAY MINI EXPERIMENT -->
+          <section class="card card-accent-violet">
+            <div class="card-head">
+              <div>
+                <h3 class="card-title">6-Day Tie-Breaker Test</h3>
+                <p class="card-desc">Separates habits that happen together</p>
+              </div>
+              <span id="experimentBadge" class="badge badge-violet">Standby</span>
+            </div>
+            <div id="experimentBody"></div>
+          </section>
+
+          <!-- HABIT IMPACT BARS -->
           <section class="card">
             <div class="card-head">
               <div>
-                <h3 class="card-title">Habit Breakdown: Real Effect vs. Naive Guess</h3>
-                <p class="card-desc">See why simple averages lie—and which habits actually move the needle.</p>
-              </div>
-              <div class="chart-legend">
-                <span class="legend-chip"><span class="swatch-naive"></span> Naive Guess</span>
-                <span class="legend-chip"><span class="swatch-real"></span> True Causal Effect</span>
+                <h3 class="card-title">Habit Impact Breakdown</h3>
+                <p class="card-desc">Naive guess vs. true causal effect</p>
               </div>
             </div>
             <div id="findingsList" class="habit-cards"></div>
           </section>
-        </div>
 
-        <!-- RIGHT: LOG TODAY + AI PIPELINE + 6-DAY EXPERIMENT -->
-        <aside class="side-col">
-          <!-- QUICK CHECK-IN -->
+          <!-- QUICK MANUAL LOG -->
           <section class="card card-accent-blue">
             <div class="card-head">
               <div>
-                <h3 class="card-title">Log Today in Plain English</h3>
-                <p class="card-desc">Type how your day went—AI auto-fills the habit tags.</p>
+                <h3 class="card-title">Quick Check-In</h3>
+                <p class="card-desc">Log manually or just tell the AI in chat</p>
               </div>
               <span id="parserModeBadge" class="badge badge-soft">Ready</span>
             </div>
-
-            <div class="quick-presets">
-              <span class="preset-label">Try example:</span>
-              <button type="button" class="preset-chip" data-preset="bad">😰 Stressed &amp; Late</button>
-              <button type="button" class="preset-chip" data-preset="good">🌿 Active &amp; Calm</button>
-            </div>
-
             <div class="input-pair">
               <div class="field">
                 <label for="entryDate">Date</label>
@@ -187,39 +164,12 @@
                 <input id="entryTarget" type="number" step="0.1" class="ui-input" placeholder="7.5" />
               </div>
             </div>
-
-            <textarea id="rawNoteInput" class="ui-textarea" rows="3" placeholder="Example: Sleep quality 6.5/10, espresso at 4pm, super stressed, scrolled phone 70 mins..."></textarea>
-
+            <textarea id="rawNoteInput" class="ui-textarea" rows="2" placeholder="e.g., Sleep 7/10, calm day, 30m walk..."></textarea>
             <div class="btn-row">
-              <button id="parseNoteBtn" class="btn btn-soft" type="button">✨ Auto-Extract</button>
-              <button id="saveEntryBtn" class="btn btn-primary" type="button">Save &amp; Update AI</button>
+              <button id="parseNoteBtn" class="btn btn-soft small" type="button">✨ Extract</button>
+              <button id="saveEntryBtn" class="btn btn-primary small" type="button">Save Day</button>
             </div>
-
             <div id="extractedChips" class="habit-tags"></div>
-          </section>
-
-          <!-- LIVE 6-STEP AI CHECKLIST -->
-          <section class="card">
-            <div class="card-head">
-              <div>
-                <h3 class="card-title">How the AI Checked This</h3>
-                <p class="card-desc">Live 6-step causal verification pipeline</p>
-              </div>
-              <span id="agentStatusIndicator" class="badge badge-soft">Idle</span>
-            </div>
-            <ol id="agentTraceList" class="step-list"></ol>
-          </section>
-
-          <!-- 6-DAY MICRO-EXPERIMENT -->
-          <section class="card card-accent-violet">
-            <div class="card-head">
-              <div>
-                <h3 class="card-title">6-Day Mini Experiment</h3>
-                <p class="card-desc">Separates habits that always occur together</p>
-              </div>
-              <span id="experimentBadge" class="badge badge-violet">Standby</span>
-            </div>
-            <div id="experimentBody"></div>
           </section>
         </aside>
       </div>
@@ -248,7 +198,7 @@
           <div class="card-head">
             <div>
               <h3 class="card-title">All Recorded Days</h3>
-              <p class="card-desc">Full chronological history used by the causal engine</p>
+              <p class="card-desc">Full chronological history used by the AI agent</p>
             </div>
             <span id="ledgerCount" class="badge badge-indigo">0 Days</span>
           </div>
@@ -269,7 +219,7 @@
       </div>
     </section>
 
-    <!-- TAB 3: WHY IT WORKS (SYNTHETIC BENCHMARK) -->
+    <!-- TAB 3: ACCURACY PROOF -->
     <section id="tab-benchmark" class="tab-panel">
       <div class="stack-gap">
         <section class="card">
@@ -277,7 +227,7 @@
             <div>
               <h3 class="card-title">Proof: Simple Correlation Gets Fooled, Causal AI Doesn't</h3>
               <p class="card-desc">
-                Run 15 live simulated 50-day timelines with planted hidden confounders, delayed next-day triggers, and random noise to verify accuracy.
+                Run 15 live simulated 50-day timelines with planted confounders, delayed next-day triggers, and random noise.
               </p>
             </div>
             <button id="runBenchmarkBtn" class="btn btn-primary" type="button">▶ Run 15-Trial Test</button>
@@ -348,19 +298,31 @@
     </form>
   </dialog>
 
-  <!-- MODAL: OPTIONAL GEMINI KEY -->
+  <!-- MODAL: GENERAL-PURPOSE LLM API KEY -->
   <dialog id="apiModal" class="modal">
     <form id="apiKeyForm" class="modal-box">
       <div class="card-head">
-        <h3 class="card-title">Optional Gemini AI Key</h3>
+        <h3 class="card-title">Connect General-Purpose AI Key</h3>
         <button type="button" id="closeApiModal" class="btn btn-soft small">✕</button>
       </div>
       <p class="card-desc" style="margin-bottom:12px;">
-        Everything works locally without any API key! Optionally paste a Gemini API key (saved only in your browser tab) for richer natural-language note parsing and summaries.
+        Paste a free <strong>Gemini</strong> (<code>AIza...</code>), <strong>Groq</strong> (<code>gsk_...</code>), or <strong>OpenAI</strong> (<code>sk-...</code>) API key to unlock open-ended general conversation on top of your live habit tools. Stored only in this browser tab.
       </p>
-      <input id="geminiApiKeyInput" type="password" class="ui-input mono" placeholder="AIza... (optional)" />
+      <div class="field">
+        <label for="llmProviderSelect">Provider</label>
+        <select id="llmProviderSelect" class="ui-input">
+          <option value="auto">Auto-detect from key</option>
+          <option value="gemini">Google Gemini (gemini-2.5-flash)</option>
+          <option value="groq">Groq (llama-3.3-70b-versatile)</option>
+          <option value="openai">OpenAI (gpt-4o-mini)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="geminiApiKeyInput">API Key</label>
+        <input id="geminiApiKeyInput" type="password" class="ui-input mono" placeholder="AIza... or gsk_... or sk-..." />
+      </div>
       <div class="btn-row" style="margin-top:14px;">
-        <button type="button" id="clearApiKeyBtn" class="btn btn-soft">Use Local Mode</button>
+        <button type="button" id="clearApiKeyBtn" class="btn btn-soft">Clear Key</button>
         <button type="submit" class="btn btn-primary">Save Key</button>
       </div>
     </form>

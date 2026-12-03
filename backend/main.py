@@ -223,13 +223,56 @@ async def api_benchmark(n_trials: int = Query(12, ge=5, le=30), n_days: int = Qu
     return await asyncio.to_thread(run_synthetic_benchmark, n_trials=n_trials, n_days=n_days)
 
 
+@app.get("/api/llm-status")
+async def api_llm_status() -> dict[str, Any]:
+    from .copilot import _resolve_llm_provider
+
+    provider, key = _resolve_llm_provider(None, "auto")
+    return {"configured": bool(key), "provider": provider}
+
+
 @app.post("/api/subjects/{subject_id}/ask", response_model=CopilotResponse)
 async def api_ask_copilot(subject_id: str, payload: CopilotRequest) -> CopilotResponse:
     subject = get_subject(subject_id)
     if not subject:
         raise HTTPException(status_code=404, detail="Subject not found")
     entries = list_entries(subject_id)
-    return await run_copilot(subject, entries, payload.question, api_key=payload.api_key)
+    return await run_copilot(
+        subject,
+        entries,
+        payload.question,
+        history=payload.history,
+        api_key=payload.api_key,
+        provider=payload.provider,
+    )
+
+
+@app.post("/api/subjects/{subject_id}/ask/stream")
+async def api_ask_copilot_stream_post(subject_id: str, payload: CopilotRequest) -> StreamingResponse:
+    subject = get_subject(subject_id)
+    if not subject:
+        raise HTTPException(status_code=404, detail="Subject not found")
+    entries = list_entries(subject_id)
+
+    async def event_generator():
+        async for step, resp in run_copilot_stream(
+            subject,
+            entries,
+            payload.question,
+            history=payload.history,
+            api_key=payload.api_key,
+            provider=payload.provider,
+        ):
+            if resp is None:
+                if step.kind == "tool_call":
+                    msg = json.dumps({"type": "status", "message": step.content})
+                    yield f"data: {msg}\n\n"
+                    await asyncio.sleep(0.05)
+            else:
+                msg = json.dumps({"type": "final", "response": resp.model_dump()})
+                yield f"data: {msg}\n\n"
+
+    return StreamingResponse(event_generator(), media_type="text/event-stream")
 
 
 @app.get("/api/subjects/{subject_id}/ask/stream")
@@ -246,9 +289,10 @@ async def api_ask_copilot_stream(
     async def event_generator():
         async for step, resp in run_copilot_stream(subject, entries, question, api_key=api_key):
             if resp is None:
-                payload = json.dumps({"type": "step", "step": step.model_dump()})
-                yield f"data: {payload}\n\n"
-                await asyncio.sleep(0.12)
+                if step.kind == "tool_call":
+                    payload = json.dumps({"type": "status", "message": step.content})
+                    yield f"data: {payload}\n\n"
+                    await asyncio.sleep(0.05)
             else:
                 payload = json.dumps({"type": "final", "response": resp.model_dump()})
                 yield f"data: {payload}\n\n"

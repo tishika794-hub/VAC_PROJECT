@@ -917,32 +917,175 @@ body.show-math .math-drawer {
   background: #ffffff;
 }
 
-/* AGENTIC COPILOT CARD */
-.copilot-card {
-  margin-bottom: 18px;
-  border-top: 4px solid var(--indigo);
-  background: linear-gradient(180deg, #ffffff 0%, #f9fbff 100%);
-}
-
-.copilot-input-row {
+/* AI-FIRST AGENTIC HABIT TRACKER LAYOUT */
+.agent-first-grid {
   display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 10px;
-  margin-bottom: 10px;
+  grid-template-columns: minmax(0, 1.25fr) minmax(360px, 0.95fr);
+  gap: 18px;
+  align-items: start;
 }
 
-.copilot-chips,
-.copilot-followups {
+.tracker-col {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.verdict-stack {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.chat-shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 680px;
+  max-height: calc(100vh - 165px);
+  position: sticky;
+  top: 16px;
+  padding: 0;
+  overflow: hidden;
+  border: 1.5px solid #cfdcf7;
+}
+
+.chat-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 20px;
+  background: linear-gradient(125deg, #edf2ff 0%, #e6fcf5 100%);
+  border-bottom: 1px solid var(--border);
+}
+
+.chat-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.agent-avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #3b5bdb 0%, #7048e8 100%);
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  font-size: 18px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.chat-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.chat-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.chat-messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: #fbfcff;
+}
+
+.chat-bubble {
+  max-width: 88%;
+  padding: 12px 15px;
+  border-radius: 16px;
+  font-size: 14px;
+  line-height: 1.55;
+  animation: fadeSlide 0.16s ease-out;
+}
+
+@keyframes fadeSlide {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.chat-bubble.user {
+  align-self: flex-end;
+  background: var(--indigo);
+  color: #ffffff;
+  border-bottom-right-radius: 4px;
+  box-shadow: 0 4px 12px rgba(59, 91, 219, 0.2);
+}
+
+.chat-bubble.assistant {
+  align-self: flex-start;
+  background: #ffffff;
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-bottom-left-radius: 4px;
+  box-shadow: var(--shadow-sm);
+}
+
+.chat-bubble.assistant strong {
+  color: #161c2d;
+}
+
+.chat-bubble code {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--soft);
+}
+
+.typing-pill {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: var(--indigo-soft);
+  color: var(--indigo);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.pulse-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--indigo);
+  animation: pulseDot 1s infinite ease-in-out;
+}
+
+@keyframes pulseDot {
+  0%, 100% { transform: scale(0.8); opacity: 0.5; }
+  50% { transform: scale(1.2); opacity: 1; }
+}
+
+.copilot-chips {
   display: flex;
   flex-wrap: wrap;
   gap: 7px;
+  padding: 10px 20px 6px;
+  background: #ffffff;
+  border-top: 1px solid var(--border);
 }
 
 .copilot-chip {
   font-family: var(--font-sans);
   font-size: 12px;
   font-weight: 600;
-  padding: 6px 12px;
+  padding: 5px 11px;
   border-radius: 999px;
   border: 1px solid #d0dcf7;
   background: var(--indigo-soft);
@@ -957,101 +1100,17 @@ body.show-math .math-drawer {
   border-color: var(--indigo);
 }
 
-.copilot-stream {
-  margin-top: 14px;
-  padding-top: 14px;
-  border-top: 1px solid var(--border);
-}
-
-.copilot-steps {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.react-step {
-  display: flex;
+.chat-composer {
+  display: grid;
+  grid-template-columns: 1fr auto;
   gap: 10px;
-  align-items: flex-start;
-  padding: 10px 12px;
-  border-radius: 12px;
-  font-size: 13px;
-  border: 1px solid var(--border);
+  padding: 12px 20px 16px;
   background: #ffffff;
-  animation: fadeSlide 0.18s ease-out;
 }
 
-@keyframes fadeSlide {
-  from { opacity: 0; transform: translateY(4px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-.react-step.kind-thought,
-.react-step.kind-reflection {
-  background: #f8f6ff;
-  border-color: var(--violet-border);
-}
-
-.react-step.kind-tool_call {
-  background: #eff4ff;
-  border-color: #c5d6ff;
-}
-
-.react-step.kind-observation {
-  background: #f3fcf8;
-  border-color: var(--mint-border);
-}
-
-.react-tag {
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  font-weight: 700;
-  padding: 3px 8px;
-  border-radius: 999px;
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-.kind-thought .react-tag,
-.kind-reflection .react-tag {
-  background: var(--violet-soft);
-  color: var(--violet);
-}
-
-.kind-tool_call .react-tag {
-  background: var(--indigo);
-  color: #ffffff;
-}
-
-.kind-observation .react-tag {
-  background: var(--mint-soft);
-  color: #087f5b;
-}
-
-.react-json {
-  margin-top: 5px;
-  padding: 6px 8px;
-  border-radius: 8px;
-  background: rgba(22, 28, 45, 0.04);
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: var(--muted);
-  overflow-x: auto;
-}
-
-.copilot-answer {
-  margin-top: 12px;
-  padding: 14px 16px;
-  border-radius: 14px;
-  background: linear-gradient(125deg, #e6fcf5 0%, #edf2ff 100%);
-  border: 1.5px solid var(--mint-border);
-  font-size: 14.5px;
-  line-height: 1.6;
-  color: var(--text);
-}
-
-.copilot-followups {
-  margin-top: 10px;
+.chat-input {
+  border-radius: 12px;
+  padding: 11px 14px;
 }
 
 .simulate-btn {
@@ -1071,13 +1130,16 @@ body.show-math .math-drawer {
   color: #ffffff;
 }
 
-@media (max-width: 1020px) {
-  .hero-card,
-  .verdict-trio,
-  .workspace-grid,
+@media (max-width: 1080px) {
+  .agent-first-grid,
+  .verdict-stack,
   .csv-grid,
-  .bench-cards,
-  .copilot-input-row {
+  .bench-cards {
     grid-template-columns: 1fr;
+  }
+  .chat-shell {
+    position: static;
+    max-height: 580px;
+    min-height: 460px;
   }
 }

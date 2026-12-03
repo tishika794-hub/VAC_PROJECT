@@ -89,11 +89,29 @@ class TestCausalFieldbook(unittest.TestCase):
         self.assertTrue(sim["ok"])
         self.assertGreater(sim["counterfactual_predicted"], sim["baseline_predicted"])
 
-        resp = asyncio.run(run_copilot(subj, entries, "Is coffee really hurting my sleep, or is it stress?"))
+        resp = asyncio.run(
+            run_copilot(
+                subj,
+                entries,
+                "Is coffee really hurting my sleep, or is it stress?",
+                db_path=self.test_db,
+            )
+        )
         tools_used = [s.tool_name for s in resp.steps if s.kind == "tool_call"]
         self.assertIn("query_causal_findings", tools_used)
         self.assertIn("simulate_what_if", tools_used)
         self.assertIn("false alarm", resp.final_answer.lower())
+
+        log_resp = asyncio.run(
+            run_copilot(
+                subj,
+                entries,
+                "Log today: slept 7.5h, workout 40 mins, sleep quality 8.5/10",
+                db_path=self.test_db,
+            )
+        )
+        self.assertTrue(log_resp.refresh_ui)
+        self.assertIn("8.5", log_resp.final_answer)
 
 
 if __name__ == "__main__":

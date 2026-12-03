@@ -154,9 +154,16 @@ class BenchmarkSummary(BaseModel):
     trials: list[BenchmarkTrialResult]
 
 
+class ChatMessage(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str
+
+
 class CopilotRequest(BaseModel):
     question: str = Field(..., min_length=1)
+    history: list[ChatMessage] = Field(default_factory=list)
     api_key: str | None = None
+    provider: Literal["auto", "gemini", "openai", "groq"] = "auto"
 
 
 class CopilotStep(BaseModel):
@@ -171,7 +178,9 @@ class CopilotStep(BaseModel):
 class CopilotResponse(BaseModel):
     subject_id: str
     question: str
-    mode: Literal["gemini_tool_agent", "local_react_agent"]
-    steps: list[CopilotStep]
+    mode: Literal["gemini_tool_agent", "openai_tool_agent", "local_react_agent"]
+    steps: list[CopilotStep] = Field(default_factory=list)
     final_answer: str
     suggested_followups: list[str] = Field(default_factory=list)
+    refresh_ui: bool = False
+    active_subject_id: str | None = None
