@@ -3,281 +3,341 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>N=1 Fieldbook — Personal Causal Discovery Lab</title>
+  <title>Habit Detective — Find What Truly Affects Your Day</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,600;1,6..72,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/static/styles.css" />
 </head>
 <body>
-  <div class="page-frame">
-    <!-- TOP MASTHEAD -->
-    <header class="masthead">
-      <div class="masthead-left">
-        <div class="serial-badge">N=1 // CAUSAL FIELDBOOK</div>
-        <h1 class="brand-title">Personal Causal Discovery Lab</h1>
+  <div class="app-shell">
+    <!-- TOP HEADER BAR -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">✦</div>
+        <div>
+          <h1 class="brand-name">Habit Detective</h1>
+          <p class="brand-sub">Separates real triggers from false alarms in your daily routine</p>
+        </div>
       </div>
-      <div class="masthead-controls">
-        <label class="field-group compact">
-          <span class="micro-label">SUBJECT DOSSIER</span>
-          <select id="subjectSelect" class="ink-select"></select>
+
+      <div class="topbar-actions">
+        <label class="toggle-pill" title="Toggle statistical metrics (β, p-value, FDR q-value)">
+          <input type="checkbox" id="mathModeToggle" />
+          <span>Show ML Math</span>
         </label>
-        <button id="newSubjectBtn" class="btn-outline" type="button">+ New Subject</button>
-        <button id="apiSettingsBtn" class="btn-outline" type="button" title="Optional Gemini API Key">API Key</button>
-        <button id="runAgentBtn" class="btn-primary" type="button">Run Causal Audit</button>
+        <button id="apiSettingsBtn" class="btn btn-soft" type="button">🔑 Gemini Key</button>
+        <button id="newSubjectBtn" class="btn btn-soft" type="button">+ New Tracker</button>
+        <button id="runAgentBtn" class="btn btn-primary" type="button">↻ Re-Analyze</button>
       </div>
     </header>
 
-    <!-- INSTRUMENT STATUS STRIP -->
-    <section class="instrument-strip">
-      <div class="strip-cell">
-        <span class="micro-label">RESEARCH QUESTION</span>
-        <div id="subjectGoal" class="strip-serif">—</div>
-      </div>
-      <div class="strip-cell">
-        <span class="micro-label">TARGET METRIC</span>
-        <div id="subjectTarget" class="strip-mono">—</div>
-      </div>
-      <div class="strip-cell">
-        <span class="micro-label">SAMPLE & POWER GATE</span>
-        <div id="powerBadge" class="strip-mono">—</div>
-      </div>
-      <div class="strip-cell strip-nav">
-        <button class="tab-btn active" data-tab="lab" type="button">01 / Causal Lab</button>
-        <button class="tab-btn" data-tab="ledger" type="button">02 / Field Ledger & CSV</button>
-        <button class="tab-btn" data-tab="benchmark" type="button">03 / ML Benchmark</button>
-      </div>
+    <!-- COLORFUL PERSONA SWITCHER + NAV TABS -->
+    <section class="switcher-bar">
+      <div id="personaPills" class="persona-pills"></div>
+      <nav class="nav-tabs" aria-label="Views">
+        <button class="nav-tab active" data-tab="lab" type="button">🔍 Insights</button>
+        <button class="nav-tab" data-tab="ledger" type="button">📅 Daily Log &amp; CSV</button>
+        <button class="nav-tab" data-tab="benchmark" type="button">📊 Why It Works</button>
+      </nav>
     </section>
 
-    <!-- TAB 1: CAUSAL LAB -->
+    <!-- TAB 1: INSIGHTS DASHBOARD -->
     <main id="tab-lab" class="tab-panel active">
-      <div class="lab-grid">
-        <!-- LEFT COLUMN: FIELD CHECK-IN + TIMELINE + EXECUTIVE BRIEF -->
-        <div class="col-primary">
-          <!-- Executive Scientific Brief -->
-          <section class="sheet brief-sheet">
-            <div class="sheet-header">
-              <span class="micro-label">SCIENTIST SYNTHESIS</span>
-              <span id="analysisModeTag" class="mono-pill">DML + BH-FDR</span>
+      <!-- HERO BANNER FOR SELECTED SUBJECT -->
+      <section class="hero-card">
+        <div class="hero-main">
+          <div class="hero-badges">
+            <span id="powerBadge" class="badge badge-mint">45 Days Logged</span>
+            <span id="analysisModeTag" class="badge badge-indigo">Causal AI Ready</span>
+          </div>
+          <h2 id="subjectGoal" class="hero-question">Loading subject...</h2>
+          <p id="executiveSummary" class="hero-summary">
+            Analyzing your daily timeline to separate real causes from coincidences...
+          </p>
+        </div>
+        <div class="hero-metric-box">
+          <span class="metric-label">TRACKING</span>
+          <div id="subjectTarget" class="metric-title">—</div>
+          <div id="avgScoreValue" class="metric-big">—</div>
+          <div id="avgScoreNote" class="metric-sub">45-day average</div>
+        </div>
+      </section>
+
+      <!-- 3 COLORFUL AT-A-GLANCE VERDICT BUCKETS -->
+      <section class="verdict-trio">
+        <div class="verdict-card verdict-green">
+          <div class="verdict-head">
+            <span class="verdict-icon">✅</span>
+            <div>
+              <h3>Real Triggers Found</h3>
+              <p>Proven to directly affect your outcome</p>
             </div>
-            <p id="executiveSummary" class="editorial-lead">
-              Select a subject dossier and run the causal audit to separate true drivers from confounder traps.
-            </p>
+          </div>
+          <div id="bucketConfirmed" class="verdict-items"></div>
+        </div>
+
+        <div class="verdict-card verdict-amber">
+          <div class="verdict-head">
+            <span class="verdict-icon">🎭</span>
+            <div>
+              <h3>False Alarms</h3>
+              <p>Looked guilty, but another habit caused it</p>
+            </div>
+          </div>
+          <div id="bucketConfounded" class="verdict-items"></div>
+        </div>
+
+        <div class="verdict-card verdict-violet">
+          <div class="verdict-head">
+            <span class="verdict-icon">🧪</span>
+            <div>
+              <h3>Needs a Quick Test</h3>
+              <p>Habits that always happen together</p>
+            </div>
+          </div>
+          <div id="bucketExperiment" class="verdict-items"></div>
+        </div>
+      </section>
+
+      <!-- MAIN 2-COLUMN WORKSPACE -->
+      <div class="workspace-grid">
+        <!-- LEFT: CHART + HABIT BREAKDOWN -->
+        <div class="main-col">
+          <!-- COLORFUL TIMELINE CHART -->
+          <section class="card">
+            <div class="card-head">
+              <div>
+                <h3 class="card-title">Your Daily Score Over Time</h3>
+                <p class="card-desc">Hover any dot to inspect that day's note. Dashed flags mark sudden routine shifts.</p>
+              </div>
+              <div id="timelineLegend" class="chart-legend"></div>
+            </div>
+            <div id="timelineChartWrap" class="chart-box"></div>
+            <div id="timelineHoverReadout" class="hover-banner">
+              👆 Move your mouse over any day on the chart to see what happened that day.
+            </div>
           </section>
 
-          <!-- Timeline & Regime Change-Point SVG -->
-          <section class="sheet">
-            <div class="sheet-header">
+          <!-- HABIT-BY-HABIT SIMPLE IMPACT CARDS -->
+          <section class="card">
+            <div class="card-head">
               <div>
-                <span class="micro-label">CHRONOLOGICAL OBSERVATIONS & REGIME SHIFTS</span>
-                <h2 class="sheet-title">Outcome Trajectory</h2>
+                <h3 class="card-title">Habit Breakdown: Real Effect vs. Naive Guess</h3>
+                <p class="card-desc">See why simple averages lie—and which habits actually move the needle.</p>
               </div>
-              <div id="timelineLegend" class="legend-inline"></div>
-            </div>
-            <div id="timelineChartWrap" class="svg-wrap"></div>
-            <div id="timelineHoverReadout" class="hover-readout">
-              Hover any day marker to inspect the recorded outcome, habits, and field note.
-            </div>
-          </section>
-
-          <!-- Forest Plot: Naive vs Debiased Partial Effects -->
-          <section class="sheet">
-            <div class="sheet-header">
-              <div>
-                <span class="micro-label">CAUSAL ATTRIBUTION (DOUBLE/DEBIASED ML + PERMUTATION CIs)</span>
-                <h2 class="sheet-title">Naive Correlation vs. Confounder-Adjusted Effect</h2>
-              </div>
-              <div class="legend-inline">
-                <span class="legend-item"><span class="dot hollow"></span> Naive r</span>
-                <span class="legend-item"><span class="dot solid"></span> Partial β (95% CI)</span>
+              <div class="chart-legend">
+                <span class="legend-chip"><span class="swatch-naive"></span> Naive Guess</span>
+                <span class="legend-chip"><span class="swatch-real"></span> True Causal Effect</span>
               </div>
             </div>
-            <div id="findingsList" class="findings-stack"></div>
+            <div id="findingsList" class="habit-cards"></div>
           </section>
         </div>
 
-        <!-- RIGHT COLUMN: CHECK-IN PAD + AGENT TRACE + CROSSOVER EXPERIMENT -->
-        <aside class="col-secondary">
-          <!-- Daily Field Check-In -->
-          <section class="sheet checkin-sheet">
-            <div class="sheet-header">
-              <span class="micro-label">DAILY FIELD CHECK-IN (HYBRID NLP)</span>
-              <span id="parserModeBadge" class="mono-pill muted">READY</span>
+        <!-- RIGHT: LOG TODAY + AI PIPELINE + 6-DAY EXPERIMENT -->
+        <aside class="side-col">
+          <!-- QUICK CHECK-IN -->
+          <section class="card card-accent-blue">
+            <div class="card-head">
+              <div>
+                <h3 class="card-title">Log Today in Plain English</h3>
+                <p class="card-desc">Type how your day went—AI auto-fills the habit tags.</p>
+              </div>
+              <span id="parserModeBadge" class="badge badge-soft">Ready</span>
             </div>
-            <div class="checkin-row">
-              <input id="entryDate" type="date" class="ink-input" />
-              <div class="target-input-wrap">
-                <span class="micro-label" id="targetInputLabel">SCORE</span>
-                <input id="entryTarget" type="number" step="0.1" class="ink-input mono" placeholder="7.5" />
+
+            <div class="quick-presets">
+              <span class="preset-label">Try example:</span>
+              <button type="button" class="preset-chip" data-preset="bad">😰 Stressed &amp; Late</button>
+              <button type="button" class="preset-chip" data-preset="good">🌿 Active &amp; Calm</button>
+            </div>
+
+            <div class="input-pair">
+              <div class="field">
+                <label for="entryDate">Date</label>
+                <input id="entryDate" type="date" class="ui-input" />
+              </div>
+              <div class="field">
+                <label id="targetInputLabel" for="entryTarget">Score</label>
+                <input id="entryTarget" type="number" step="0.1" class="ui-input" placeholder="7.5" />
               </div>
             </div>
-            <textarea id="rawNoteInput" class="ink-textarea" rows="3" placeholder="e.g., Slept 6h, espresso at 4pm, high stress deadline, scrolled phone 70 mins..."></textarea>
-            <div class="checkin-actions">
-              <button id="parseNoteBtn" class="btn-outline small" type="button">Extract Habits</button>
-              <button id="saveEntryBtn" class="btn-primary small" type="button">Log & Re-Analyze</button>
+
+            <textarea id="rawNoteInput" class="ui-textarea" rows="3" placeholder="Example: Sleep quality 6.5/10, espresso at 4pm, super stressed, scrolled phone 70 mins..."></textarea>
+
+            <div class="btn-row">
+              <button id="parseNoteBtn" class="btn btn-soft" type="button">✨ Auto-Extract</button>
+              <button id="saveEntryBtn" class="btn btn-primary" type="button">Save &amp; Update AI</button>
             </div>
-            <div id="extractedChips" class="chip-grid"></div>
+
+            <div id="extractedChips" class="habit-tags"></div>
           </section>
 
-          <!-- Agent Scientist Execution Trace -->
-          <section class="sheet">
-            <div class="sheet-header">
-              <span class="micro-label">AGENT EXECUTION TRACE (SSE STREAM)</span>
-              <span id="agentStatusIndicator" class="mono-pill muted">IDLE</span>
+          <!-- LIVE 6-STEP AI CHECKLIST -->
+          <section class="card">
+            <div class="card-head">
+              <div>
+                <h3 class="card-title">How the AI Checked This</h3>
+                <p class="card-desc">Live 6-step causal verification pipeline</p>
+              </div>
+              <span id="agentStatusIndicator" class="badge badge-soft">Idle</span>
             </div>
-            <ol id="agentTraceList" class="trace-list"></ol>
+            <ol id="agentTraceList" class="step-list"></ol>
           </section>
 
-          <!-- Active N=1 Micro-Experiment Designer -->
-          <section class="sheet experiment-sheet">
-            <div class="sheet-header">
-              <span class="micro-label">ACTIVE N=1 INTERVENTION DESIGNER</span>
-              <span id="experimentBadge" class="mono-pill">STANDBY</span>
+          <!-- 6-DAY MICRO-EXPERIMENT -->
+          <section class="card card-accent-violet">
+            <div class="card-head">
+              <div>
+                <h3 class="card-title">6-Day Mini Experiment</h3>
+                <p class="card-desc">Separates habits that always occur together</p>
+              </div>
+              <span id="experimentBadge" class="badge badge-violet">Standby</span>
             </div>
-            <div id="experimentBody" class="experiment-body">
-              <p class="muted-copy">When two habits are collinear (move together), the agent automatically proposes an alternating ABBAAB crossover trial here.</p>
-            </div>
+            <div id="experimentBody"></div>
           </section>
         </aside>
       </div>
     </main>
 
-    <!-- TAB 2: FIELD LEDGER & CSV IMPORT -->
+    <!-- TAB 2: DAILY LOG & CSV IMPORT -->
     <section id="tab-ledger" class="tab-panel">
-      <div class="ledger-layout">
-        <div class="sheet">
-          <div class="sheet-header">
+      <div class="stack-gap">
+        <section class="card">
+          <div class="card-head">
             <div>
-              <span class="micro-label">DATA INGESTION</span>
-              <h2 class="sheet-title">Import Wearable / Habit CSV</h2>
+              <h3 class="card-title">Import Your Own Data (CSV)</h3>
+              <p class="card-desc">Upload any Apple Health, Fitbit, or spreadsheet CSV with a date column, score column, and habit columns.</p>
             </div>
           </div>
-          <p class="muted-copy">Upload any CSV with a date column, an outcome column, and numeric/boolean habit columns (e.g., Apple Health, Fitbit, or personal spreadsheet).</p>
-          <form id="csvUploadForm" class="csv-form">
-            <input id="csvFile" type="file" accept=".csv" class="ink-input" required />
-            <input id="csvDateCol" type="text" value="date" class="ink-input" placeholder="Date column name" required />
-            <input id="csvTargetCol" type="text" value="target" class="ink-input" placeholder="Target column name" required />
-            <button type="submit" class="btn-primary">Import CSV Rows</button>
+          <form id="csvUploadForm" class="csv-grid">
+            <input id="csvFile" type="file" accept=".csv" class="ui-input" required />
+            <input id="csvDateCol" type="text" value="date" class="ui-input" placeholder="Date column (e.g. date)" required />
+            <input id="csvTargetCol" type="text" value="target" class="ui-input" placeholder="Score column (e.g. target)" required />
+            <button type="submit" class="btn btn-primary">Upload CSV</button>
           </form>
-          <div id="csvImportStatus" class="mono-status"></div>
-        </div>
+          <div id="csvImportStatus" class="status-msg"></div>
+        </section>
 
-        <div class="sheet">
-          <div class="sheet-header">
+        <section class="card">
+          <div class="card-head">
             <div>
-              <span class="micro-label">CHRONOLOGICAL LOGBOOK</span>
-              <h2 class="sheet-title">Recorded Daily Entries</h2>
+              <h3 class="card-title">All Recorded Days</h3>
+              <p class="card-desc">Full chronological history used by the causal engine</p>
             </div>
-            <span id="ledgerCount" class="mono-pill">0 ROWS</span>
+            <span id="ledgerCount" class="badge badge-indigo">0 Days</span>
           </div>
-          <div class="table-scroll">
-            <table class="ledger-table">
+          <div class="table-wrap">
+            <table class="data-table">
               <thead>
                 <tr>
                   <th>Date</th>
-                  <th>Outcome</th>
-                  <th>Extracted Habit Vector</th>
+                  <th>Score</th>
+                  <th>Tracked Habits</th>
                   <th>Field Note</th>
                 </tr>
               </thead>
               <tbody id="ledgerBody"></tbody>
             </table>
           </div>
-        </div>
+        </section>
       </div>
     </section>
 
-    <!-- TAB 3: SYNTHETIC GROUND-TRUTH BENCHMARK -->
+    <!-- TAB 3: WHY IT WORKS (SYNTHETIC BENCHMARK) -->
     <section id="tab-benchmark" class="tab-panel">
-      <div class="benchmark-layout">
-        <div class="sheet">
-          <div class="sheet-header">
+      <div class="stack-gap">
+        <section class="card">
+          <div class="card-head">
             <div>
-              <span class="micro-label">SCIENTIFIC VALIDATION (PLANTED CONFOUNDERS & LAG-1 CAUSES)</span>
-              <h2 class="sheet-title">Naive Correlation vs. Debiased Causal Agent</h2>
+              <h3 class="card-title">Proof: Simple Correlation Gets Fooled, Causal AI Doesn't</h3>
+              <p class="card-desc">
+                Run 15 live simulated 50-day timelines with planted hidden confounders, delayed next-day triggers, and random noise to verify accuracy.
+              </p>
             </div>
-            <button id="runBenchmarkBtn" class="btn-primary" type="button">Run 15 Synthetic Trials</button>
+            <button id="runBenchmarkBtn" class="btn btn-primary" type="button">▶ Run 15-Trial Test</button>
           </div>
-          <p class="muted-copy">
-            Each trial simulates 50 days with a planted direct cause, a <strong>t-1 lagged cause</strong>, a hidden confounder driving a spurious decoy habit, and two pure Gaussian noise habits.
-          </p>
-          <div id="benchmarkSummaryGrid" class="bench-metrics"></div>
-        </div>
+          <div id="benchmarkSummaryGrid" class="bench-cards">
+            <div class="empty-bench">Click <strong>Run 15-Trial Test</strong> above to compare Naive Correlation vs. Debiased Causal AI live.</div>
+          </div>
+        </section>
 
-        <div class="sheet">
-          <div class="sheet-header">
-            <span class="micro-label">TRIAL-BY-TRIAL AUDIT</span>
+        <section class="card">
+          <div class="card-head">
+            <h3 class="card-title">Trial-by-Trial Results</h3>
           </div>
-          <div class="table-scroll">
-            <table class="ledger-table">
+          <div class="table-wrap">
+            <table class="data-table">
               <thead>
                 <tr>
                   <th>Trial</th>
-                  <th>Naive Detected (p&lt;0.05)</th>
-                  <th>Agent Confirmed (DML+FDR)</th>
-                  <th>Confounder Trapped Naive?</th>
-                  <th>Agent Rejected Confounder?</th>
+                  <th>Naive Correlation Guessed</th>
+                  <th>Causal AI Confirmed</th>
+                  <th>Naive Fooled?</th>
+                  <th>Causal AI Caught Trap?</th>
                 </tr>
               </thead>
               <tbody id="benchmarkTableBody"></tbody>
             </table>
           </div>
-        </div>
+        </section>
       </div>
     </section>
   </div>
 
-  <!-- MODAL: NEW SUBJECT -->
-  <dialog id="newSubjectModal" class="ink-modal">
-    <form id="newSubjectForm" class="modal-card">
-      <div class="sheet-header">
-        <span class="micro-label">CREATE SUBJECT DOSSIER</span>
-        <button type="button" id="closeSubjectModal" class="btn-outline small">Close</button>
+  <!-- MODAL: NEW TRACKER -->
+  <dialog id="newSubjectModal" class="modal">
+    <form id="newSubjectForm" class="modal-box">
+      <div class="card-head">
+        <h3 class="card-title">Create New Habit Tracker</h3>
+        <button type="button" id="closeSubjectModal" class="btn btn-soft small">✕</button>
       </div>
-      <label class="field-group">
-        <span class="micro-label">Subject Name</span>
-        <input id="newSubjName" class="ink-input" required placeholder="e.g., Alex K. — Afternoon Energy" />
-      </label>
-      <label class="field-group">
-        <span class="micro-label">Research Question</span>
-        <input id="newSubjGoal" class="ink-input" required placeholder="e.g., What causes my 3pm energy crash?" />
-      </label>
-      <div class="checkin-row">
-        <label class="field-group">
-          <span class="micro-label">Target Metric Name</span>
-          <input id="newSubjTarget" class="ink-input" required placeholder="e.g., Afternoon Energy" />
-        </label>
-        <label class="field-group">
-          <span class="micro-label">Direction</span>
-          <select id="newSubjHigher" class="ink-select">
-            <option value="true">Higher is better</option>
-            <option value="false">Lower is better (e.g., Pain)</option>
+      <div class="field">
+        <label for="newSubjName">Tracker Name</label>
+        <input id="newSubjName" class="ui-input" required placeholder="e.g., Alex — Afternoon Energy" />
+      </div>
+      <div class="field">
+        <label for="newSubjGoal">Question You Want Answered</label>
+        <input id="newSubjGoal" class="ui-input" required placeholder="e.g., What causes my 3pm energy crash?" />
+      </div>
+      <div class="input-pair">
+        <div class="field">
+          <label for="newSubjTarget">Score Name</label>
+          <input id="newSubjTarget" class="ui-input" required placeholder="e.g., Energy" />
+        </div>
+        <div class="field">
+          <label for="newSubjHigher">Goal</label>
+          <select id="newSubjHigher" class="ui-input">
+            <option value="true">Higher score is better</option>
+            <option value="false">Lower score is better (e.g., Pain)</option>
           </select>
-        </label>
+        </div>
       </div>
-      <label class="field-group">
-        <span class="micro-label">Tracked Habits (comma-separated snake_case keys)</span>
-        <input id="newSubjFeatures" class="ink-input mono" value="sleep_hours, late_caffeine, stress_level, exercise_mins" />
-      </label>
-      <button type="submit" class="btn-primary">Create Dossier</button>
+      <div class="field">
+        <label for="newSubjFeatures">Habits to Track (comma-separated)</label>
+        <input id="newSubjFeatures" class="ui-input mono" value="sleep_hours, late_caffeine, stress_level, exercise_mins" />
+      </div>
+      <div class="btn-row">
+        <button type="submit" class="btn btn-primary">Create Tracker</button>
+      </div>
     </form>
   </dialog>
 
   <!-- MODAL: OPTIONAL GEMINI KEY -->
-  <dialog id="apiModal" class="ink-modal">
-    <form id="apiKeyForm" class="modal-card">
-      <div class="sheet-header">
-        <span class="micro-label">OPTIONAL LLM ENHANCEMENT</span>
-        <button type="button" id="closeApiModal" class="btn-outline small">Close</button>
+  <dialog id="apiModal" class="modal">
+    <form id="apiKeyForm" class="modal-box">
+      <div class="card-head">
+        <h3 class="card-title">Optional Gemini AI Key</h3>
+        <button type="button" id="closeApiModal" class="btn btn-soft small">✕</button>
       </div>
-      <p class="muted-copy">
-        The entire ML causal engine and deterministic NLP parser run 100% locally with zero API keys.
-        Optionally provide a Gemini API key (stored only in your browser session) for LLM-assisted note extraction and narrative briefs.
+      <p class="card-desc" style="margin-bottom:12px;">
+        Everything works locally without any API key! Optionally paste a Gemini API key (saved only in your browser tab) for richer natural-language note parsing and summaries.
       </p>
-      <input id="geminiApiKeyInput" type="password" class="ink-input mono" placeholder="AIza... (leave blank for local mode)" />
-      <div class="checkin-actions">
-        <button type="button" id="clearApiKeyBtn" class="btn-outline small">Use Local Mode</button>
-        <button type="submit" class="btn-primary small">Save Key</button>
+      <input id="geminiApiKeyInput" type="password" class="ui-input mono" placeholder="AIza... (optional)" />
+      <div class="btn-row" style="margin-top:14px;">
+        <button type="button" id="clearApiKeyBtn" class="btn btn-soft">Use Local Mode</button>
+        <button type="submit" class="btn btn-primary">Save Key</button>
       </div>
     </form>
   </dialog>

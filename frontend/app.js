@@ -19,6 +19,13 @@ function escapeHtml(str) {
     .replace(/"/g, "&quot;");
 }
 
+function personaEmoji(id, target) {
+  if (id.includes("sleep") || target.toLowerCase().includes("sleep")) return "😴";
+  if (id.includes("migraine") || target.toLowerCase().includes("migraine")) return "🤕";
+  if (id.includes("focus") || target.toLowerCase().includes("focus")) return "⚡";
+  return "✨";
+}
+
 async function apiJson(url, options = {}) {
   const resp = await fetch(url, options);
   if (!resp.ok) {
@@ -28,7 +35,7 @@ async function apiJson(url, options = {}) {
   return resp.json();
 }
 
-/* -------------------- INIT & NAVIGATION -------------------- */
+/* -------------------- INIT & EVENTS -------------------- */
 
 async function init() {
   bindEvents();
@@ -37,22 +44,26 @@ async function init() {
 }
 
 function bindEvents() {
-  document.querySelectorAll(".tab-btn").forEach((btn) => {
+  document.querySelectorAll(".nav-tab").forEach((btn) => {
     btn.addEventListener("click", () => {
-      document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+      document.querySelectorAll(".nav-tab").forEach((b) => b.classList.remove("active"));
       document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
       btn.classList.add("active");
       el(`tab-${btn.dataset.tab}`).classList.add("active");
     });
   });
 
-  el("subjectSelect").addEventListener("change", async (e) => {
-    await selectSubject(e.target.value);
+  el("mathModeToggle").addEventListener("change", (e) => {
+    document.body.classList.toggle("show-math", e.target.checked);
   });
 
   el("runAgentBtn").addEventListener("click", () => runStreamingInvestigation());
   el("parseNoteBtn").addEventListener("click", () => handleParseNote());
   el("saveEntryBtn").addEventListener("click", () => handleSaveEntry());
+
+  document.querySelectorAll(".preset-chip").forEach((btn) => {
+    btn.addEventListener("click", () => applyPresetNote(btn.dataset.preset));
+  });
 
   el("newSubjectBtn").addEventListener("click", () => el("newSubjectModal").showModal());
   el("closeSubjectModal").addEventListener("click", () => el("newSubjectModal").close());
@@ -88,21 +99,40 @@ function bindEvents() {
 
 async function loadSubjects(preferredId = null) {
   state.subjects = await apiJson("/api/subjects");
-  const sel = el("subjectSelect");
-  sel.innerHTML = state.subjects
-    .map((s) => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.name)} (${s.n_days}d)</option>`)
-    .join("");
-
   const targetId =
     preferredId ||
     (state.currentSubject && state.subjects.some((s) => s.id === state.currentSubject.id)
       ? state.currentSubject.id
       : state.subjects[0]?.id);
 
+  renderPersonaPills(targetId);
   if (targetId) {
-    sel.value = targetId;
     await selectSubject(targetId);
   }
+}
+
+function renderPersonaPills(activeId) {
+  const wrap = el("personaPills");
+  wrap.innerHTML = state.subjects
+    .map((s) => {
+      const emoji = personaEmoji(s.id, s.target_name);
+      const shortName = s.name.split("—")[0].trim();
+      const activeClass = s.id === activeId ? "active" : "";
+      return `
+        <button type="button" class="persona-pill ${activeClass}" data-id="${escapeHtml(s.id)}">
+          <span>${emoji} ${escapeHtml(shortName)}</span>
+          <span class="persona-days">${s.n_days}d</span>
+        </button>
+      `;
+    })
+    .join("");
+
+  wrap.querySelectorAll(".persona-pill").forEach((pill) => {
+    pill.addEventListener("click", async () => {
+      renderPersonaPills(pill.dataset.id);
+      await selectSubject(pill.dataset.id);
+    });
+  });
 }
 
 async function selectSubject(subjectId) {
@@ -110,8 +140,8 @@ async function selectSubject(subjectId) {
   if (!state.currentSubject) return;
 
   el("subjectGoal").textContent = state.currentSubject.goal_title;
-  el("subjectTarget").textContent = `${state.currentSubject.target_name} (${state.currentSubject.target_unit})`;
-  el("targetInputLabel").textContent = state.currentSubject.target_name.toUpperCase().slice(0, 14);
+  el("subjectTarget").textContent = state.currentSubject.target_name;
+  el("targetInputLabel").textContent = `${state.currentSubject.target_name} (${state.currentSubject.target_unit})`;
 
   const [entries, experiments] = await Promise.all([
     apiJson(`/api/subjects/${subjectId}/entries`),
@@ -119,6 +149,14 @@ async function selectSubject(subjectId) {
   ]);
   state.entries = entries;
   state.experiments = experiments;
+
+  const avg = entries.length
+    ? (entries.reduce((sum, e) => sum + e.target_value, 0) / entries.length).toFixed(1)
+    : "—";
+  el("avgScoreValue").textContent = entries.length ? `${avg}` : "—";
+  el("avgScoreNote").textContent = entries.length
+    ? `${entries.length}-day avg (${state.currentSubject.target_unit})`
+    : "No days logged yet";
 
   updatePowerBadge(entries.length);
   initEmptyFeatureChips();
@@ -130,15 +168,39 @@ async function selectSubject(subjectId) {
 function updatePowerBadge(nDays) {
   const badge = el("powerBadge");
   if (nDays < 14) {
-    badge.textContent = `N = ${nDays}d · INSUFFICIENT (<14)`;
-    badge.style.color = "var(--amber)";
+    badge.textContent = `${nDays} Days Logged · Need 14+`;
+    badge.className = "badge badge-amber";
   } else if (nDays < 30) {
-    badge.textContent = `N = ${nDays}d · MODERATE POWER`;
-    badge.style.color = "var(--cobalt)";
+    badge.textContent = `${nDays} Days Logged · Moderate Data`;
+    badge.className = "badge badge-indigo";
   } else {
-    badge.textContent = `N = ${nDays}d · ADEQUATE POWER`;
-    badge.style.color = "var(--teal)";
+    badge.textContent = `${nDays} Days Logged · Strong Data`;
+    badge.className = "badge badge-mint";
   }
+}
+
+function applyPresetNote(kind) {
+  const subj = state.currentSubject;
+  if (!subj) return;
+  const id = subj.id;
+  if (kind === "bad") {
+    if (id === "arjun_migraine") {
+      el("rawNoteInput").value = "Migraine 8/10, slept 5h, 0.9L water, super stressed, skipped lunch, ate dark chocolate.";
+    } else if (id === "elena_focus") {
+      el("rawNoteInput").value = "Focus 4/10, slept 5.5h, morning sunlight 5 mins, sugary snack at 3pm.";
+    } else {
+      el("rawNoteInput").value = "Sleep quality 4.5/10, espresso at 4pm, high stress deadline, scrolled phone 75 mins, late dinner.";
+    }
+  } else {
+    if (id === "arjun_migraine") {
+      el("rawNoteInput").value = "Migraine 1.5/10, slept 8h, 2.8L water, calm day.";
+    } else if (id === "elena_focus") {
+      el("rawNoteInput").value = "Focus 8.8/10, slept 8h, morning sunlight 30 mins.";
+    } else {
+      el("rawNoteInput").value = "Sleep quality 8.5/10, calm day, no coffee, workout 45 mins, no screen.";
+    }
+  }
+  handleParseNote();
 }
 
 function initEmptyFeatureChips() {
@@ -156,9 +218,10 @@ function renderFeatureChips() {
   wrap.innerHTML = Object.keys(labels)
     .map((key) => {
       const val = state.parsedFeatures[key] ?? 0;
+      const friendly = labels[key];
       return `
-        <label class="habit-chip" title="${escapeHtml(labels[key])}">
-          <span>${escapeHtml(key)}</span>
+        <label class="tag-pill" title="${escapeHtml(key)}">
+          <span>${escapeHtml(friendly)}</span>
           <input type="number" step="0.1" data-feat="${escapeHtml(key)}" value="${val}" />
         </label>
       `;
@@ -177,7 +240,7 @@ async function handleParseNote() {
   const rawNote = el("rawNoteInput").value.trim();
   if (!rawNote) return;
 
-  el("parserModeBadge").textContent = "PARSING...";
+  el("parserModeBadge").textContent = "Reading note...";
   try {
     const res = await apiJson(`/api/subjects/${state.currentSubject.id}/parse-note`, {
       method: "POST",
@@ -191,10 +254,11 @@ async function handleParseNote() {
       state.parsedFeatures[k] = v;
     }
     renderFeatureChips();
-    el("parserModeBadge").textContent = res.parser_mode === "llm_structured" ? "GEMINI PARSED" : "NLP EXTRACTED";
+    el("parserModeBadge").textContent = res.parser_mode === "llm_structured" ? "Gemini Extracted" : "Auto-Extracted";
+    el("parserModeBadge").className = "badge badge-mint";
   } catch (err) {
-    el("parserModeBadge").textContent = "PARSE ERR";
-    console.error(err);
+    el("parserModeBadge").textContent = "Parse Error";
+    el("parserModeBadge").className = "badge badge-rose";
   }
 }
 
@@ -209,11 +273,10 @@ async function handleSaveEntry() {
     targetVal = parseFloat(el("entryTarget").value);
   }
   if (!dateVal || Number.isNaN(targetVal)) {
-    alert("Please enter both a date and a numeric outcome score (or include it in the note).");
+    alert("Please enter a date and a numeric score (or type it in your note, like '7.5/10').");
     return;
   }
 
-  // Gather latest chip inputs
   document.querySelectorAll("#extractedChips input[data-feat]").forEach((inp) => {
     state.parsedFeatures[inp.dataset.feat] = parseFloat(inp.value || "0");
   });
@@ -223,7 +286,7 @@ async function handleSaveEntry() {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       date: dateVal,
-      raw_note: rawNote || `Manual entry (${dateVal})`,
+      raw_note: rawNote || `Logged manually (${dateVal})`,
       target_value: targetVal,
       features: state.parsedFeatures,
     }),
@@ -233,7 +296,7 @@ async function handleSaveEntry() {
   await loadSubjects(state.currentSubject.id);
 }
 
-/* -------------------- STREAMING AGENT INVESTIGATION -------------------- */
+/* -------------------- STREAMING AI PIPELINE -------------------- */
 
 function runStreamingInvestigation() {
   if (!state.currentSubject) return Promise.resolve();
@@ -245,8 +308,8 @@ function runStreamingInvestigation() {
 
   const traceList = el("agentTraceList");
   traceList.innerHTML = "";
-  el("agentStatusIndicator").textContent = "INVESTIGATING...";
-  el("agentStatusIndicator").className = "mono-pill collinear_ambiguous";
+  el("agentStatusIndicator").textContent = "Checking...";
+  el("agentStatusIndicator").className = "badge badge-indigo";
 
   const qs = state.apiKey ? `?api_key=${encodeURIComponent(state.apiKey)}` : "";
   const url = `/api/subjects/${state.currentSubject.id}/investigate/stream${qs}`;
@@ -262,8 +325,8 @@ function runStreamingInvestigation() {
       } else if (msg.type === "report") {
         state.report = msg.report;
         renderReport(msg.report);
-        el("agentStatusIndicator").textContent = "VERIFIED";
-        el("agentStatusIndicator").className = "mono-pill confirmed";
+        el("agentStatusIndicator").textContent = "Complete ✓";
+        el("agentStatusIndicator").className = "badge badge-mint";
         es.close();
         state.activeEventSource = null;
         resolve();
@@ -273,51 +336,137 @@ function runStreamingInvestigation() {
     es.onerror = () => {
       es.close();
       state.activeEventSource = null;
-      el("agentStatusIndicator").textContent = "ERROR";
+      el("agentStatusIndicator").textContent = "Error";
+      el("agentStatusIndicator").className = "badge badge-rose";
       resolve();
     };
   });
 }
 
 function appendTraceStep(step) {
+  const friendlyNames = {
+    check_statistical_power: "Checked if enough days exist",
+    detect_regime_shifts: "Scanned for sudden routine shifts",
+    run_dml_causal_scan: "Removed overlap from other habits",
+    apply_fdr_guardrail: "Filtered out random coincidences",
+    audit_confounders_and_collinearity: "Caught false alarms & tied habits",
+    design_micro_experiment: "Built 6-day tie-breaker plan",
+  };
+
   const li = document.createElement("li");
-  li.className = `trace-item ${step.status}`;
+  li.className = `step-item ${step.status}`;
   li.innerHTML = `
-    <div class="trace-head">
-      <span>0${step.step} · ${escapeHtml(step.title)}</span>
-      <span>${escapeHtml(step.tool)}</span>
+    <div class="step-num">${step.status === "warning" ? "!" : "✓"}</div>
+    <div>
+      <div class="step-title">${escapeHtml(friendlyNames[step.tool] || step.title)}</div>
+      <div class="step-desc">${escapeHtml(step.summary)}</div>
     </div>
-    <div class="trace-summary">${escapeHtml(step.summary)}</div>
   `;
   el("agentTraceList").appendChild(li);
 }
 
-/* -------------------- REPORT RENDERING (CUSTOM SVG) -------------------- */
+/* -------------------- REPORT RENDERING -------------------- */
 
 function renderReport(report) {
-  el("executiveSummary").textContent = report.executive_summary;
+  el("executiveSummary").textContent = buildFriendlyExecutiveText(report);
   el("analysisModeTag").textContent =
-    report.analysis_mode === "llm_enhanced_agent" ? "DML + BH-FDR + GEMINI" : "DML + BH-FDR (LOCAL)";
+    report.analysis_mode === "llm_enhanced_agent" ? "Causal AI + Gemini" : "Causal AI (Local)";
 
+  renderVerdictBuckets(report);
   renderTimelineSVG(state.entries, report.changepoints || []);
-  renderFindingsForest(report.findings || []);
+  renderFindingsCards(report.findings || [], report.higher_is_better);
   renderExperimentPanel(report.proposed_experiment);
+}
+
+function buildFriendlyExecutiveText(report) {
+  if (report.power_status === "insufficient") {
+    return `You have logged ${report.n_days} days so far. Log at least 14 days so the AI has enough evidence to separate real causes from random luck.`;
+  }
+
+  const confirmed = (report.findings || []).filter((f) => f.status === "confirmed");
+  const confounded = (report.findings || []).filter((f) => f.status === "confounded");
+
+  const lines = [];
+  if (confirmed.length) {
+    const top = confirmed[0];
+    const helps =
+      (top.partial_effect > 0 && report.higher_is_better) ||
+      (top.partial_effect < 0 && !report.higher_is_better);
+    const when = top.lag === 0 ? "the same day" : "the next day";
+    lines.push(
+      `Biggest real driver: ${top.label} (${helps ? "improves" : "worsens"} ${report.target_name} on ${when}).`
+    );
+  } else {
+    lines.push(`No single habit stood out strongly enough yet over random daily ups and downs.`);
+  }
+
+  if (confounded.length) {
+    const trap = confounded[0];
+    lines.push(
+      `Watch out for a false alarm: ${trap.label} looked suspicious at first, but it was actually explained by ${trap.explained_by.join(" & ")}.`
+    );
+  }
+
+  if (report.changepoints?.length) {
+    const cp = report.changepoints[report.changepoints.length - 1];
+    lines.push(`A major routine shift happened around ${cp.date} (${cp.mean_before} → ${cp.mean_after}).`);
+  }
+
+  return lines.join(" ");
+}
+
+function renderVerdictBuckets(report) {
+  const findings = report.findings || [];
+  const confirmed = findings.filter((f) => f.status === "confirmed");
+  const confounded = findings.filter((f) => f.status === "confounded");
+  const collinear = findings.filter((f) => f.status === "collinear_ambiguous");
+
+  el("bucketConfirmed").innerHTML = confirmed.length
+    ? confirmed
+        .map((f) => {
+          const helps =
+            (f.partial_effect > 0 && report.higher_is_better) ||
+            (f.partial_effect < 0 && !report.higher_is_better);
+          const tag = helps ? "👍 Helps" : "⚠️ Hurts";
+          const lagTxt = f.lag === 0 ? "Same day" : "Next day";
+          return `<div class="verdict-pill-item"><strong>${tag} · ${escapeHtml(f.label)}</strong><br><span style="color:var(--muted);">${lagTxt} · Real shift: ${f.partial_effect >= 0 ? "+" : ""}${f.partial_effect.toFixed(2)}</span></div>`;
+        })
+        .join("")
+    : `<div class="verdict-empty">No strong triggers confirmed yet.</div>`;
+
+  el("bucketConfounded").innerHTML = confounded.length
+    ? confounded
+        .map(
+          (f) =>
+            `<div class="verdict-pill-item"><strong>${escapeHtml(f.label)}</strong><br><span style="color:var(--muted);">Actually caused by ${escapeHtml(f.explained_by.join(" & "))}</span></div>`
+        )
+        .join("")
+    : `<div class="verdict-empty">No misleading traps detected in this dataset.</div>`;
+
+  el("bucketExperiment").innerHTML = collinear.length
+    ? collinear
+        .map(
+          (f) =>
+            `<div class="verdict-pill-item"><strong>${escapeHtml(f.label)}</strong><br><span style="color:var(--muted);">Happens alongside another habit — see 6-day test →</span></div>`
+        )
+        .join("")
+    : `<div class="verdict-empty">All habits are independent enough—no test needed!</div>`;
 }
 
 function renderTimelineSVG(entries, changepoints) {
   const wrap = el("timelineChartWrap");
   const legend = el("timelineLegend");
   if (!entries.length) {
-    wrap.innerHTML = `<div class="muted-copy" style="padding:18px;">No observations recorded yet.</div>`;
+    wrap.innerHTML = `<div class="verdict-empty" style="padding:18px;">No days logged yet.</div>`;
     return;
   }
 
   const w = 780;
-  const h = 210;
-  const padL = 38;
-  const padR = 16;
-  const padT = 22;
-  const padB = 28;
+  const h = 220;
+  const padL = 40;
+  const padR = 18;
+  const padT = 28;
+  const padB = 30;
   const plotW = w - padL - padR;
   const plotH = h - padT - padB;
 
@@ -325,151 +474,153 @@ function renderTimelineSVG(entries, changepoints) {
   const minV = Math.min(...vals, 0);
   const maxV = Math.max(...vals, 10);
   const spanV = Math.max(1e-6, maxV - minV);
+  const meanV = vals.reduce((a, b) => a + b, 0) / vals.length;
 
   const xAt = (i) => (entries.length === 1 ? padL + plotW / 2 : padL + (i / (entries.length - 1)) * plotW);
   const yAt = (v) => padT + plotH - ((v - minV) / spanV) * plotH;
 
-  // Build regime baseline segments from changepoints
-  const breaks = [0, ...changepoints.map((cp) => cp.index), entries.length];
-  let regimeLines = "";
-  for (let b = 0; b < breaks.length - 1; b++) {
-    const s = breaks[b];
-    const e = breaks[b + 1];
-    const segVals = vals.slice(s, e);
-    if (!segVals.length) continue;
-    const mean = segVals.reduce((a, c) => a + c, 0) / segVals.length;
-    const yMean = yAt(mean);
-    regimeLines += `<line x1="${xAt(s)}" y1="${yMean}" x2="${xAt(e - 1)}" y2="${yMean}" stroke="#136F52" stroke-width="1.5" stroke-dasharray="4,3" opacity="0.65" />`;
-  }
+  const linePts = entries.map((e, i) => `${xAt(i).toFixed(1)},${yAt(e.target_value).toFixed(1)}`);
+  const pathD = linePts.map((pt, i) => `${i === 0 ? "M" : "L"}${pt}`).join(" ");
+  const areaD = `${pathD} L${xAt(entries.length - 1).toFixed(1)},${(h - padB).toFixed(1)} L${xAt(0).toFixed(1)},${(h - padB).toFixed(1)} Z`;
 
-  let cpMarkers = "";
-  changepoints.forEach((cp) => {
-    const cx = xAt(cp.index);
-    cpMarkers += `
-      <line x1="${cx}" y1="${padT - 6}" x2="${cx}" y2="${h - padB}" stroke="#B91C1C" stroke-width="1.4" stroke-dasharray="3,3" />
-      <rect x="${Math.min(cx + 4, w - 125)}" y="${padT - 4}" width="116" height="16" fill="#FCEAEA" stroke="#B91C1C" stroke-width="0.8" />
-      <text x="${Math.min(cx + 8, w - 121)}" y="${padT + 7}" font-family="IBM Plex Mono, monospace" font-size="9" fill="#B91C1C">SHIFT ${cp.delta > 0 ? "+" : ""}${cp.delta} (z=${cp.z_score})</text>
-    `;
-  });
-
-  // Grid ticks
   const yTicks = [minV, (minV + maxV) / 2, maxV];
   const gridSvg = yTicks
     .map((tv) => {
       const y = yAt(tv);
       return `
-        <line x1="${padL}" y1="${y}" x2="${w - padR}" y2="${y}" stroke="#D7D0C3" stroke-width="0.8" />
-        <text x="${padL - 6}" y="${y + 3}" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="9" fill="#625D54">${tv.toFixed(1)}</text>
+        <line x1="${padL}" y1="${y}" x2="${w - padR}" y2="${y}" stroke="#e4ebf5" stroke-width="1" />
+        <text x="${padL - 8}" y="${y + 4}" text-anchor="end" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" fill="#5b667a">${tv.toFixed(0)}</text>
       `;
     })
     .join("");
 
-  const pathD = entries
-    .map((e, i) => `${i === 0 ? "M" : "L"}${xAt(i).toFixed(1)},${yAt(e.target_value).toFixed(1)}`)
-    .join(" ");
+  let cpMarkers = "";
+  changepoints.forEach((cp) => {
+    const cx = xAt(cp.index);
+    const up = cp.delta > 0;
+    const color = up ? "#0CA678" : "#E03131";
+    const bg = up ? "#E6FCF5" : "#FFF5F5";
+    cpMarkers += `
+      <line x1="${cx}" y1="${padT - 8}" x2="${cx}" y2="${h - padB}" stroke="${color}" stroke-width="2" stroke-dasharray="4,3" />
+      <rect x="${Math.min(cx - 48, w - 134)}" y="4" width="124" height="19" rx="9" fill="${bg}" stroke="${color}" stroke-width="1" />
+      <text x="${Math.min(cx + 14, w - 72)}" y="16.5" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="10" font-weight="700" fill="${color}">Shift ${cp.delta > 0 ? "+" : ""}${cp.delta}</text>
+    `;
+  });
 
+  const higherGood = state.currentSubject?.higher_is_better ?? true;
   const dotsSvg = entries
     .map((e, i) => {
-      return `<circle class="day-node" data-idx="${i}" cx="${xAt(i).toFixed(1)}" cy="${yAt(e.target_value).toFixed(1)}" r="3.6" fill="#181715" stroke="#FCFAF5" stroke-width="1.2" style="cursor:pointer;" />`;
+      const good = higherGood ? e.target_value >= meanV : e.target_value <= meanV;
+      const dotColor = good ? "#0CA678" : "#E8590C";
+      return `<circle class="day-node" data-idx="${i}" cx="${xAt(i).toFixed(1)}" cy="${yAt(e.target_value).toFixed(1)}" r="4.3" fill="${dotColor}" stroke="#ffffff" stroke-width="1.6" style="cursor:pointer;" />`;
     })
     .join("");
 
-  const startDate = entries[0].date;
-  const endDate = entries[entries.length - 1].date;
-
   wrap.innerHTML = `
-    <svg viewBox="0 0 ${w} ${h}" width="100%" height="auto" aria-label="Outcome Timeline">
+    <svg viewBox="0 0 ${w} ${h}" width="100%" height="auto" aria-label="Score Timeline">
+      <defs>
+        <linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#3B5BDB" stop-opacity="0.22" />
+          <stop offset="100%" stop-color="#0CA678" stop-opacity="0.02" />
+        </linearGradient>
+      </defs>
       ${gridSvg}
-      ${regimeLines}
-      <path d="${pathD}" fill="none" stroke="#181715" stroke-width="1.7" />
+      <path d="${areaD}" fill="url(#areaGrad)" />
+      <path d="${pathD}" fill="none" stroke="#3B5BDB" stroke-width="2.4" stroke-linejoin="round" />
       ${cpMarkers}
       ${dotsSvg}
-      <text x="${padL}" y="${h - 8}" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="#625D54">${startDate}</text>
-      <text x="${w - padR}" y="${h - 8}" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="#625D54">${endDate}</text>
+      <text x="${padL}" y="${h - 8}" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" fill="#5b667a">${entries[0].date}</text>
+      <text x="${w - padR}" y="${h - 8}" text-anchor="end" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" fill="#5b667a">${entries[entries.length - 1].date}</text>
     </svg>
   `;
 
   legend.innerHTML = `
-    <span class="legend-item">Regime Mean (- -)</span>
-    ${changepoints.length ? `<span class="legend-item" style="color:var(--red);">● ${changepoints.length} Shift(s)</span>` : ""}
+    <span class="legend-chip"><span style="width:9px;height:9px;border-radius:50%;background:#0CA678;display:inline-block;"></span> Better Day</span>
+    <span class="legend-chip"><span style="width:9px;height:9px;border-radius:50%;background:#E8590C;display:inline-block;"></span> Tougher Day</span>
   `;
 
   wrap.querySelectorAll(".day-node").forEach((node) => {
     node.addEventListener("mouseenter", () => {
       const idx = parseInt(node.dataset.idx, 10);
       const entry = entries[idx];
-      el("timelineHoverReadout").textContent = `${entry.date} | Outcome: ${entry.target_value} | Note: ${entry.raw_note}`;
+      el("timelineHoverReadout").textContent = `📅 ${entry.date} — Score: ${entry.target_value} | "${entry.raw_note}"`;
     });
   });
 }
 
-function renderFindingsForest(findings) {
+function renderFindingsCards(findings, higherIsBetter) {
   const container = el("findingsList");
   if (!findings.length) {
-    container.innerHTML = `<p class="muted-copy">At least 14 chronological days are required to compute confounder-adjusted partial effects.</p>`;
+    container.innerHTML = `<p class="card-desc">Log at least 14 days to unlock habit-by-habit causal impact bars.</p>`;
     return;
   }
 
-  // Scale forest axis cleanly across all effects & CIs
-  const maxAbs = Math.max(
-    1.2,
-    ...findings.flatMap((f) => [Math.abs(f.naive_corr), Math.abs(f.ci_low), Math.abs(f.ci_high), Math.abs(f.partial_effect)])
-  );
+  const maxScale = Math.max(1.0, ...findings.map((f) => Math.max(Math.abs(f.naive_corr), Math.abs(f.partial_effect))));
 
-  const svgW = 280;
-  const svgH = 26;
-  const midX = svgW / 2;
-  const scale = (val) => midX + (val / maxAbs) * (svgW / 2 - 14);
-
-  const statusLabels = {
-    confirmed: "CONFIRMED CAUSAL",
-    confounded: "CONFOUNDER TRAP",
-    collinear_ambiguous: "COLLINEAR · TEST",
-    rejected_noise: "NOISE (FDR REJECTED)",
+  const badgeMap = {
+    confirmed: ["badge-mint", "✅ Real Trigger"],
+    confounded: ["badge-amber", "🎭 False Alarm"],
+    collinear_ambiguous: ["badge-violet", "🧪 Tied Habit"],
+    rejected_noise: ["badge-soft", "💨 Random Noise"],
   };
 
   container.innerHTML = findings
     .map((f) => {
-      const xZero = scale(0);
-      const xNaive = scale(f.naive_corr);
-      const xEff = scale(f.partial_effect);
-      const xLow = scale(f.ci_low);
-      const xHigh = scale(f.ci_high);
+      const [bClass, bText] = badgeMap[f.status] || ["badge-soft", f.status];
+      const when = f.lag === 0 ? "Same day" : "Next day";
+      const naivePct = Math.min(100, (Math.abs(f.naive_corr) / maxScale) * 100);
+      const realPct = Math.min(100, (Math.abs(f.partial_effect) / maxScale) * 100);
 
-      const dotColor =
+      const helps =
+        (f.partial_effect > 0 && higherIsBetter) || (f.partial_effect < 0 && !higherIsBetter);
+      const realColor =
         f.status === "confirmed"
-          ? "#136F52"
-          : f.status === "confounded"
-          ? "#B45309"
+          ? helps
+            ? "#0CA678"
+            : "#E03131"
           : f.status === "collinear_ambiguous"
-          ? "#1E40AF"
-          : "#625D54";
+          ? "#7048E8"
+          : "#ADB5BD";
 
-      const lagLabel = f.lag === 0 ? "Same Day (t)" : `Prior Day (t-${f.lag})`;
+      let plainExplain = f.interpretation;
+      if (f.status === "confirmed") {
+        plainExplain = `${f.label} genuinely ${helps ? "improves" : "worsens"} ${
+          state.currentSubject?.target_name || "your score"
+        } (${when.toLowerCase()}) even after removing overlap from stress, sleep, and weekends.`;
+      } else if (f.status === "confounded") {
+        plainExplain = `At first glance ${f.label} looked linked, but once we accounted for ${f.explained_by.join(
+          " & "
+        )}, its real effect vanished.`;
+      } else if (f.status === "rejected_noise") {
+        plainExplain = `Too weak or inconsistent—likely just normal day-to-day noise.`;
+      }
 
       return `
-        <article class="finding-row status-${f.status}">
-          <div class="finding-top">
+        <article class="habit-card status-${f.status}">
+          <div class="habit-top">
             <div>
-              <span class="finding-name">${escapeHtml(f.label)}</span>
-              <span class="lag-tag">${lagLabel}</span>
+              <span class="habit-name">${escapeHtml(f.label)}</span>
+              <span class="timing-tag">${when}</span>
             </div>
-            <span class="mono-pill ${f.status}">${statusLabels[f.status] || f.status}</span>
+            <span class="badge ${bClass}">${bText}</span>
           </div>
-          <div class="finding-metrics">
-            <div class="metric-nums">
-              Naive r: <strong>${f.naive_corr >= 0 ? "+" : ""}${f.naive_corr.toFixed(2)}</strong> (p=${f.naive_p_value.toFixed(3)})<br/>
-              Partial β: <strong>${f.partial_effect >= 0 ? "+" : ""}${f.partial_effect.toFixed(2)}</strong> (q=${f.q_value_fdr.toFixed(3)})
-            </div>
-            <svg viewBox="0 0 ${svgW} ${svgH}" width="100%" height="${svgH}">
-              <line x1="8" y1="${svgH / 2}" x2="${svgW - 8}" y2="${svgH / 2}" stroke="#D7D0C3" stroke-width="1" />
-              <line x1="${xZero}" y1="3" x2="${xZero}" y2="${svgH - 3}" stroke="#181715" stroke-width="1" stroke-dasharray="2,2" />
-              <line x1="${xLow}" y1="${svgH / 2}" x2="${xHigh}" y2="${svgH / 2}" stroke="${dotColor}" stroke-width="2.2" />
-              <circle cx="${xNaive}" cy="${svgH / 2}" r="4.2" fill="none" stroke="#B45309" stroke-width="1.6" />
-              <circle cx="${xEff}" cy="${svgH / 2}" r="4.5" fill="${dotColor}" />
-            </svg>
+
+          <div class="bar-compare">
+            <span style="color:var(--muted);">Naive Guess</span>
+            <div class="bar-track"><div class="bar-fill" style="width:${naivePct.toFixed(1)}%; background:#FFA94D;"></div></div>
+            <span class="mono" style="text-align:right;">${f.naive_corr >= 0 ? "+" : ""}${f.naive_corr.toFixed(2)}</span>
           </div>
-          <p class="finding-note">${escapeHtml(f.interpretation)}</p>
+
+          <div class="bar-compare">
+            <span style="font-weight:700;">True Effect</span>
+            <div class="bar-track"><div class="bar-fill" style="width:${realPct.toFixed(1)}%; background:${realColor};"></div></div>
+            <span class="mono" style="text-align:right; font-weight:700;">${f.partial_effect >= 0 ? "+" : ""}${f.partial_effect.toFixed(2)}</span>
+          </div>
+
+          <p class="habit-explain">${escapeHtml(plainExplain)}</p>
+          <div class="math-drawer">
+            Naive Pearson r = ${f.naive_corr.toFixed(3)} (p=${f.naive_p_value.toFixed(4)}) · DML Partial β = ${f.partial_effect.toFixed(3)} [95% CI: ${f.ci_low.toFixed(2)}, ${f.ci_high.toFixed(2)}] · Perm p=${f.p_value.toFixed(4)} · BH-FDR q=${f.q_value_fdr.toFixed(4)}
+          </div>
         </article>
       `;
     })
@@ -483,22 +634,21 @@ function renderExperimentPanel(proposed) {
   const badge = el("experimentBadge");
 
   if (!activeExp) {
-    badge.textContent = "NOT NEEDED";
-    badge.className = "mono-pill muted";
-    body.innerHTML = `<p class="muted-copy">Current habits are sufficiently independent—no crossover intervention required.</p>`;
+    badge.textContent = "Not Needed";
+    badge.className = "badge badge-mint";
+    body.innerHTML = `<p class="card-desc">All tracked habits vary independently enough—no tie-breaker challenge is needed right now.</p>`;
     return;
   }
 
   const isSaved = Boolean(saved);
-  badge.textContent = activeExp.status.toUpperCase();
-  badge.className = `mono-pill ${activeExp.status === "active" ? "confirmed" : "collinear_ambiguous"}`;
+  badge.textContent = activeExp.status === "active" ? "In Progress" : activeExp.status === "completed" ? "Completed" : "Suggested";
+  badge.className = `badge ${activeExp.status === "active" ? "badge-mint" : "badge-violet"}`;
 
   const rowsHtml = (activeExp.schedule || [])
     .map(
       (s) => `
-      <div class="schedule-row">
-        <span class="schedule-day">${escapeHtml(s.day)}</span>
-        <span class="mono" style="font-size:11px; color:var(--ink-muted);">${escapeHtml(s.date)}</span>
+      <div class="exp-row">
+        <span class="exp-day">${escapeHtml(s.day)}</span>
         <span><strong>${escapeHtml(s.arm)}:</strong> ${escapeHtml(s.instruction)}</span>
       </div>
     `
@@ -506,27 +656,26 @@ function renderExperimentPanel(proposed) {
     .join("");
 
   body.innerHTML = `
-    <h3 class="experiment-title">${escapeHtml(activeExp.title)}</h3>
-    <p class="muted-copy">${escapeHtml(activeExp.hypothesis)}</p>
-    <div class="schedule-grid">${rowsHtml}</div>
-    <div class="checkin-actions">
+    <div style="font-weight:700; font-size:14.5px; margin-bottom:4px;">${escapeHtml(activeExp.title)}</div>
+    <p class="card-desc" style="margin-bottom:10px;">${escapeHtml(activeExp.hypothesis)}</p>
+    <div class="exp-schedule">${rowsHtml}</div>
+    <div class="btn-row">
       ${
         !isSaved
-          ? `<button id="activateExpBtn" class="btn-primary small" type="button">Accept & Start 6-Day Trial</button>`
+          ? `<button id="activateExpBtn" class="btn btn-primary small" type="button">Start 6-Day Challenge</button>`
           : activeExp.status !== "completed"
-          ? `<button id="completeExpBtn" class="btn-outline small" type="button">Mark Trial Completed</button>`
-          : `<span class="mono-pill confirmed">TRIAL LOGGED</span>`
+          ? `<button id="completeExpBtn" class="btn btn-soft small" type="button">Mark Challenge Done</button>`
+          : `<span class="badge badge-mint">Challenge Logged ✓</span>`
       }
     </div>
   `;
 
   if (!isSaved) {
     el("activateExpBtn").addEventListener("click", async () => {
-      const toSave = { ...activeExp, status: "active" };
       await apiJson(`/api/subjects/${state.currentSubject.id}/experiments`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(toSave),
+        body: JSON.stringify({ ...activeExp, status: "active" }),
       });
       state.experiments = await apiJson(`/api/subjects/${state.currentSubject.id}/experiments`);
       renderExperimentPanel(proposed);
@@ -540,21 +689,21 @@ function renderExperimentPanel(proposed) {
   }
 }
 
-/* -------------------- LEDGER, CSV & CREATE SUBJECT -------------------- */
+/* -------------------- LEDGER, CSV & NEW TRACKER -------------------- */
 
 function renderLedger() {
   const rows = [...state.entries].reverse();
-  el("ledgerCount").textContent = `${rows.length} ROWS`;
+  el("ledgerCount").textContent = `${rows.length} Days`;
   el("ledgerBody").innerHTML = rows
     .map((e) => {
-      const featText = Object.entries(e.features || {})
-        .map(([k, v]) => `${k}:${v}`)
-        .join(" · ");
+      const chips = Object.entries(e.features || {})
+        .map(([k, v]) => `<span class="badge badge-soft" style="margin:2px;">${escapeHtml(k)}: ${v}</span>`)
+        .join("");
       return `
         <tr>
           <td class="mono">${escapeHtml(e.date)}</td>
-          <td class="mono"><strong>${e.target_value}</strong></td>
-          <td class="mono" style="font-size:11px;">${escapeHtml(featText)}</td>
+          <td><span class="badge badge-indigo">${e.target_value}</span></td>
+          <td>${chips}</td>
           <td>${escapeHtml(e.raw_note)}</td>
         </tr>
       `;
@@ -579,12 +728,12 @@ async function handleCsvImport(e) {
   });
   const data = await resp.json();
   if (!resp.ok) {
-    el("csvImportStatus").textContent = `Error: ${data.detail}`;
-    el("csvImportStatus").style.color = "var(--red)";
+    el("csvImportStatus").textContent = `❌ ${data.detail}`;
+    el("csvImportStatus").style.color = "var(--rose)";
     return;
   }
-  el("csvImportStatus").textContent = `Imported ${data.imported_rows} rows into ${state.currentSubject.name}.`;
-  el("csvImportStatus").style.color = "var(--teal)";
+  el("csvImportStatus").textContent = `✅ Imported ${data.imported_rows} days into ${state.currentSubject.name}!`;
+  el("csvImportStatus").style.color = "var(--mint)";
   await loadSubjects(state.currentSubject.id);
 }
 
@@ -615,7 +764,7 @@ async function handleCreateSubject(e) {
   await loadSubjects(created.id);
 }
 
-/* -------------------- SYNTHETIC BENCHMARK -------------------- */
+/* -------------------- BENCHMARK -------------------- */
 
 async function runBenchmark() {
   const btn = el("runBenchmarkBtn");
@@ -625,25 +774,25 @@ async function runBenchmark() {
   try {
     const res = await apiJson("/api/benchmark?n_trials=15&n_days=50");
     el("benchmarkSummaryGrid").innerHTML = `
-      <div class="bench-stat">
-        <span class="micro-label">CAUSAL AGENT RECALL</span>
-        <div class="bench-val" style="color:var(--teal);">${(res.agent_recall * 100).toFixed(1)}%</div>
-        <div class="bench-sub">Naive Pearson: ${(res.naive_recall * 100).toFixed(1)}%</div>
+      <div class="bench-box">
+        <div class="metric-label">TRUE CAUSES FOUND</div>
+        <div class="bench-num">${(res.agent_recall * 100).toFixed(1)}%</div>
+        <div class="card-desc">Naive guess: ${(res.naive_recall * 100).toFixed(1)}%</div>
       </div>
-      <div class="bench-stat">
-        <span class="micro-label">FALSE DISCOVERY RATE (LOWER BETTER)</span>
-        <div class="bench-val" style="color:var(--teal);">${(res.agent_fdr * 100).toFixed(1)}%</div>
-        <div class="bench-sub">Naive Pearson: ${(res.naive_fdr * 100).toFixed(1)}%</div>
+      <div class="bench-box">
+        <div class="metric-label">FALSE ALARMS (LOWER = BETTER)</div>
+        <div class="bench-num">${(res.agent_fdr * 100).toFixed(1)}%</div>
+        <div class="card-desc">Naive guess: ${(res.naive_fdr * 100).toFixed(1)}%</div>
       </div>
-      <div class="bench-stat">
-        <span class="micro-label">CONFOUNDER REJECTION RATE</span>
-        <div class="bench-val" style="color:var(--teal);">${(res.agent_confounder_rejection_rate * 100).toFixed(1)}%</div>
-        <div class="bench-sub">Naive trapped: ${(res.naive_confounder_trap_rate * 100).toFixed(1)}%</div>
+      <div class="bench-box">
+        <div class="metric-label">TRAPS CAUGHT & REJECTED</div>
+        <div class="bench-num">${(res.agent_confounder_rejection_rate * 100).toFixed(1)}%</div>
+        <div class="card-desc">Naive fooled: ${(res.naive_confounder_trap_rate * 100).toFixed(1)}%</div>
       </div>
-      <div class="bench-stat">
-        <span class="micro-label">TRIALS EVALUATED</span>
-        <div class="bench-val">${res.n_trials}</div>
-        <div class="bench-sub">50 days each · lag-0 & lag-1</div>
+      <div class="bench-box">
+        <div class="metric-label">SIMULATIONS RUN</div>
+        <div class="bench-num" style="color:var(--indigo);">${res.n_trials}</div>
+        <div class="card-desc">50 days each · with lag &amp; noise</div>
       </div>
     `;
 
@@ -652,16 +801,16 @@ async function runBenchmark() {
         (t) => `
         <tr>
           <td class="mono">#${t.trial_id}</td>
-          <td class="mono" style="font-size:11px;">${escapeHtml(t.naive_detected.join(", "))}</td>
-          <td class="mono" style="font-size:11px; color:var(--teal);">${escapeHtml(t.agent_detected.join(", "))}</td>
-          <td><span class="mono-pill ${t.confounder_fooled_naive ? "confounded" : "confirmed"}">${t.confounder_fooled_naive ? "YES · FOOLED" : "NO"}</span></td>
-          <td><span class="mono-pill ${t.confounder_rejected_agent ? "confirmed" : "confounded"}">${t.confounder_rejected_agent ? "YES · REJECTED" : "MISSED"}</span></td>
+          <td class="mono" style="font-size:11.5px;">${escapeHtml(t.naive_detected.join(", "))}</td>
+          <td class="mono" style="font-size:11.5px; color:#087f5b;">${escapeHtml(t.agent_detected.join(", "))}</td>
+          <td><span class="badge ${t.confounder_fooled_naive ? "badge-amber" : "badge-mint"}">${t.confounder_fooled_naive ? "Fooled!" : "Safe"}</span></td>
+          <td><span class="badge ${t.confounder_rejected_agent ? "badge-mint" : "badge-rose"}">${t.confounder_rejected_agent ? "Caught & Rejected ✓" : "Missed"}</span></td>
         </tr>
       `
       )
       .join("");
   } finally {
-    btn.textContent = "Run 15 Synthetic Trials";
+    btn.textContent = "▶ Run 15-Trial Test";
     btn.disabled = false;
   }
 }
