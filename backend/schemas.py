@@ -152,3 +152,26 @@ class BenchmarkSummary(BaseModel):
     agent_fdr: float
     agent_confounder_rejection_rate: float
     trials: list[BenchmarkTrialResult]
+
+
+class CopilotRequest(BaseModel):
+    question: str = Field(..., min_length=1)
+    api_key: str | None = None
+
+
+class CopilotStep(BaseModel):
+    step: int
+    kind: Literal["thought", "tool_call", "observation", "reflection", "final"]
+    tool_name: str | None = None
+    tool_args: dict[str, Any] = Field(default_factory=dict)
+    content: str
+    data: dict[str, Any] = Field(default_factory=dict)
+
+
+class CopilotResponse(BaseModel):
+    subject_id: str
+    question: str
+    mode: Literal["gemini_tool_agent", "local_react_agent"]
+    steps: list[CopilotStep]
+    final_answer: str
+    suggested_followups: list[str] = Field(default_factory=list)

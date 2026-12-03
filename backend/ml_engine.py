@@ -476,3 +476,80 @@ def audit_confounding_and_collinearity(
     collinear_pairs.sort(key=lambda p: -abs(p.correlation))
 
     return findings, collinear_pairs
+
+
+def simulate_counterfactual(
+    entries: list[DailyEntry],
+    feature_names: list[str],
+    feature_labels: dict[str, str],
+    proposed_changes: dict[str, float],
+    baseline_window: int = 7,
+) -> dict[str, object]:
+    """
+    Counterfactual What-If ML simulator.
+    Fits a regularized RidgeCV outcome model over all tracked habits (t and t-1)
+    and estimates how the target score shifts when proposed_changes are applied
+    to the user's recent baseline habits.
+    """
+    if len(entries) < 10 or not feature_names:
+        return {
+            "ok": False,
+            "error": "At least 10 logged days are required for counterfactual simulation.",
+        }
+
+    lag_df, candidates = build_lagged_matrix(entries, feature_names, max_lag=1)
+    if len(lag_df) < 8 or not candidates:
+        return {"ok": False, "error": "Insufficient valid feature variance to simulate."}
+
+    feature_cols = [c[2] for c in candidates]
+    X = lag_df[feature_cols].to_numpy(dtype=float)
+    y = lag_df["target"].to_numpy(dtype=float)
+
+    scaler = StandardScaler()
+    X_scaled = scaler.fit_transform(X)
+    model = RidgeCV(alphas=np.logspace(-2, 3, 20))
+    model.fit(X_scaled, y)
+
+    recent_slice = lag_df.tail(min(baseline_window, len(lag_df)))
+    baseline_vec = recent_slice[feature_cols].mean(axis=0).to_numpy(dtype=float)
+    counterfactual_vec = baseline_vec.copy()
+
+    applied_changes: list[dict[str, object]] = []
+    col_index = {col: idx for idx, col in enumerate(feature_cols)}
+
+    for feat_key, new_val in proposed_changes.items():
+        changed_any = False
+        old_display = None
+        for lag in (0, 1):
+            col_name = f"{feat_key}__lag{lag}"
+            if col_name in col_index:
+                idx = col_index[col_name]
+                if lag == 0:
+                    old_display = float(baseline_vec[idx])
+                elif old_display is None:
+                    old_display = float(baseline_vec[idx])
+                counterfactual_vec[idx] = float(new_val)
+                changed_any = True
+        if changed_any:
+            applied_changes.append(
+                {
+                    "feature": feat_key,
+                    "label": feature_labels.get(feat_key, feat_key.replace("_", " ").title()),
+                    "from_baseline": round(old_display if old_display is not None else 0.0, 2),
+                    "to_target": round(float(new_val), 2),
+                }
+            )
+
+    base_pred = float(model.predict(scaler.transform(baseline_vec.reshape(1, -1)))[0])
+    cf_pred = float(model.predict(scaler.transform(counterfactual_vec.reshape(1, -1)))[0])
+    delta = cf_pred - base_pred
+
+    return {
+        "ok": True,
+        "baseline_days": int(len(recent_slice)),
+        "baseline_predicted": round(base_pred, 2),
+        "counterfactual_predicted": round(cf_pred, 2),
+        "expected_delta": round(delta, 2),
+        "applied_changes": applied_changes,
+        "model_r2": round(float(model.score(X_scaled, y)), 3),
+    }

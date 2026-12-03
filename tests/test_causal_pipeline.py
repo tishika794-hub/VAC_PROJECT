@@ -6,7 +6,9 @@ from pathlib import Path
 import unittest
 
 from backend.agent import run_investigation
+from backend.copilot import run_copilot
 from backend.database import get_subject, list_entries
+from backend.ml_engine import simulate_counterfactual
 from backend.nlp_extractor import parse_daily_note
 from backend.seed_data import seed_if_empty
 
@@ -72,6 +74,26 @@ class TestCausalFieldbook(unittest.TestCase):
         self.assertEqual(res.features["late_caffeine"], 1.0)
         self.assertEqual(res.features["screen_mins_night"], 75.0)
         self.assertGreaterEqual(res.features["stress_level"], 4.0)
+
+    def test_counterfactual_simulator_and_react_copilot(self) -> None:
+        subj = get_subject("maya_sleep", self.test_db)
+        assert subj is not None
+        entries = list_entries("maya_sleep", self.test_db)
+
+        sim = simulate_counterfactual(
+            entries,
+            list(subj.feature_labels.keys()),
+            subj.feature_labels,
+            {"stress_level": 1.5, "screen_mins_night": 15.0},
+        )
+        self.assertTrue(sim["ok"])
+        self.assertGreater(sim["counterfactual_predicted"], sim["baseline_predicted"])
+
+        resp = asyncio.run(run_copilot(subj, entries, "Is coffee really hurting my sleep, or is it stress?"))
+        tools_used = [s.tool_name for s in resp.steps if s.kind == "tool_call"]
+        self.assertIn("query_causal_findings", tools_used)
+        self.assertIn("simulate_what_if", tools_used)
+        self.assertIn("false alarm", resp.final_answer.lower())
 
 
 if __name__ == "__main__":

@@ -15,6 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from eval_causal import run_synthetic_benchmark
 
 from .agent import run_investigation, run_investigation_stream
+from .copilot import run_copilot, run_copilot_stream
 from .database import (
     create_subject,
     get_subject,
@@ -26,6 +27,8 @@ from .database import (
     upsert_entry,
 )
 from .schemas import (
+    CopilotRequest,
+    CopilotResponse,
     DailyEntry,
     DailyEntryCreate,
     MicroExperiment,
@@ -218,3 +221,36 @@ async def api_update_experiment(exp_id: str, status: str = Query(...)) -> dict[s
 @app.get("/api/benchmark")
 async def api_benchmark(n_trials: int = Query(12, ge=5, le=30), n_days: int = Query(50, ge=30, le=90)):
     return await asyncio.to_thread(run_synthetic_benchmark, n_trials=n_trials, n_days=n_days)
+
+
+@app.post("/api/subjects/{subject_id}/ask", response_model=CopilotResponse)
+async def api_ask_copilot(subject_id: str, payload: CopilotRequest) -> CopilotResponse:
+    subject = get_subject(subject_id)
+    if not subject:
+        raise HTTPException(status_code=404, detail="Subject not found")
+    entries = list_entries(subject_id)
+    return await run_copilot(subject, entries, payload.question, api_key=payload.api_key)
+
+
+@app.get("/api/subjects/{subject_id}/ask/stream")
+async def api_ask_copilot_stream(
+    subject_id: str,
+    question: str = Query(..., min_length=1),
+    api_key: str | None = Query(None),
+) -> StreamingResponse:
+    subject = get_subject(subject_id)
+    if not subject:
+        raise HTTPException(status_code=404, detail="Subject not found")
+    entries = list_entries(subject_id)
+
+    async def event_generator():
+        async for step, resp in run_copilot_stream(subject, entries, question, api_key=api_key):
+            if resp is None:
+                payload = json.dumps({"type": "step", "step": step.model_dump()})
+                yield f"data: {payload}\n\n"
+                await asyncio.sleep(0.12)
+            else:
+                payload = json.dumps({"type": "final", "response": resp.model_dump()})
+                yield f"data: {payload}\n\n"
+
+    return StreamingResponse(event_generator(), media_type="text/event-stream")

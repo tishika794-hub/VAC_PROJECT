@@ -64,6 +64,30 @@
         </div>
       </section>
 
+      <!-- INTERACTIVE AGENTIC AI COPILOT (REACT TOOL-CALLING LOOP) -->
+      <section class="card copilot-card">
+        <div class="card-head">
+          <div>
+            <h3 class="card-title">🤖 Ask the Causal AI Agent (Live Tool-Calling ReAct Loop)</h3>
+            <p class="card-desc">Ask any question or run a "What-If" simulation—watch the agent think, choose ML tools, inspect evidence, and reflect live.</p>
+          </div>
+          <span id="copilotModeBadge" class="badge badge-indigo">ReAct Agent Ready</span>
+        </div>
+
+        <form id="copilotForm" class="copilot-input-row">
+          <input id="copilotQuestion" type="text" class="ui-input" placeholder="Ask e.g. 'Is coffee really hurting my sleep, or is it stress?' or 'What if I cut screen time to 15 mins?'" required />
+          <button id="copilotAskBtn" type="submit" class="btn btn-primary">Ask Agent →</button>
+        </form>
+
+        <div id="copilotPromptChips" class="copilot-chips"></div>
+
+        <div id="copilotStreamBox" class="copilot-stream" style="display:none;">
+          <div id="copilotSteps" class="copilot-steps"></div>
+          <div id="copilotFinalAnswer" class="copilot-answer" style="display:none;"></div>
+          <div id="copilotFollowups" class="copilot-followups"></div>
+        </div>
+      </section>
+
       <!-- 3 COLORFUL AT-A-GLANCE VERDICT BUCKETS -->
       <section class="verdict-trio">
         <div class="verdict-card verdict-green">

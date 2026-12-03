@@ -7,6 +7,7 @@ const state = {
   parsedFeatures: {},
   apiKey: sessionStorage.getItem("gemini_api_key") || "",
   activeEventSource: null,
+  copilotEventSource: null,
 };
 
 const el = (id) => document.getElementById(id);
@@ -93,6 +94,11 @@ function bindEvents() {
 
   el("csvUploadForm").addEventListener("submit", handleCsvImport);
   el("runBenchmarkBtn").addEventListener("click", () => runBenchmark());
+  el("copilotForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const q = el("copilotQuestion").value.trim();
+    if (q) askCopilotStream(q);
+  });
 }
 
 /* -------------------- SUBJECTS & ENTRIES -------------------- */
@@ -160,6 +166,8 @@ async function selectSubject(subjectId) {
 
   updatePowerBadge(entries.length);
   initEmptyFeatureChips();
+  renderCopilotChips(state.currentSubject);
+  resetCopilotView();
   renderLedger();
   renderTimelineSVG(entries, []);
   await runStreamingInvestigation();
@@ -618,6 +626,11 @@ function renderFindingsCards(findings, higherIsBetter) {
           </div>
 
           <p class="habit-explain">${escapeHtml(plainExplain)}</p>
+          ${
+            f.status === "confirmed"
+              ? `<button type="button" class="simulate-btn" data-habit-label="${escapeHtml(f.label)}">🔮 Simulate What-If for ${escapeHtml(f.label)}</button>`
+              : ""
+          }
           <div class="math-drawer">
             Naive Pearson r = ${f.naive_corr.toFixed(3)} (p=${f.naive_p_value.toFixed(4)}) · DML Partial β = ${f.partial_effect.toFixed(3)} [95% CI: ${f.ci_low.toFixed(2)}, ${f.ci_high.toFixed(2)}] · Perm p=${f.p_value.toFixed(4)} · BH-FDR q=${f.q_value_fdr.toFixed(4)}
           </div>
@@ -625,6 +638,16 @@ function renderFindingsCards(findings, higherIsBetter) {
       `;
     })
     .join("");
+
+  container.querySelectorAll(".simulate-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const lbl = btn.dataset.habitLabel;
+      const q = `What if I improve ${lbl}?`;
+      el("copilotQuestion").value = q;
+      el("copilotQuestion").scrollIntoView({ behavior: "smooth", block: "center" });
+      askCopilotStream(q);
+    });
+  });
 }
 
 function renderExperimentPanel(proposed) {
@@ -816,3 +839,156 @@ async function runBenchmark() {
 }
 
 document.addEventListener("DOMContentLoaded", init);
+
+/* -------------------- REACT AGENT COPILOT -------------------- */
+
+function formatInlineMd(text) {
+  return escapeHtml(text).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+}
+
+function renderCopilotChips(subject) {
+  if (!subject) return;
+  let prompts = [
+    `Why did my worst ${subject.target_name} days happen?`,
+    "What if I improve my #1 trigger?",
+    "Did my routine shift at any point?",
+    "Are any habits tied together for a 6-day test?",
+  ];
+  if (subject.id === "maya_sleep") {
+    prompts = [
+      "🎭 Is coffee really hurting my sleep, or is it stress?",
+      "🔮 What if I cut screen time to 15 mins and lower stress to 2?",
+      "🧪 Why are screen time and late dinner tied together?",
+      "📉 Why did my worst sleep days happen?",
+    ];
+  } else if (subject.id === "arjun_migraine") {
+    prompts = [
+      "🍫 Is dark chocolate causing my migraines or is it a false alarm?",
+      "🔮 What if I sleep 8 hours and drink 2.8L water?",
+      "📉 Why did my worst migraine days happen?",
+    ];
+  } else if (subject.id === "elena_focus") {
+    prompts = [
+      "📈 What changed at my mid-month routine shift?",
+      "🔮 What if I get 35 mins of morning sunlight?",
+      "📉 Why did my focus drop on low days?",
+    ];
+  }
+
+  const wrap = el("copilotPromptChips");
+  wrap.innerHTML = prompts
+    .map((p) => `<button type="button" class="copilot-chip" data-q="${escapeHtml(p)}">${escapeHtml(p)}</button>`)
+    .join("");
+
+  wrap.querySelectorAll(".copilot-chip").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const cleanQ = btn.dataset.q.replace(/^[^\w]+/, "").trim();
+      el("copilotQuestion").value = cleanQ;
+      askCopilotStream(cleanQ);
+    });
+  });
+}
+
+function resetCopilotView() {
+  if (state.copilotEventSource) {
+    state.copilotEventSource.close();
+    state.copilotEventSource = null;
+  }
+  el("copilotQuestion").value = "";
+  el("copilotStreamBox").style.display = "none";
+  el("copilotSteps").innerHTML = "";
+  el("copilotFinalAnswer").style.display = "none";
+  el("copilotFinalAnswer").innerHTML = "";
+  el("copilotFollowups").innerHTML = "";
+  el("copilotModeBadge").textContent = "ReAct Agent Ready";
+  el("copilotModeBadge").className = "badge badge-indigo";
+}
+
+function askCopilotStream(question) {
+  if (!state.currentSubject) return;
+  if (state.copilotEventSource) {
+    state.copilotEventSource.close();
+    state.copilotEventSource = null;
+  }
+
+  el("copilotStreamBox").style.display = "block";
+  el("copilotSteps").innerHTML = "";
+  el("copilotFinalAnswer").style.display = "none";
+  el("copilotFollowups").innerHTML = "";
+  el("copilotModeBadge").textContent = "Agent Thinking...";
+  el("copilotModeBadge").className = "badge badge-amber";
+  el("copilotAskBtn").disabled = true;
+
+  const qs = new URLSearchParams({ question });
+  if (state.apiKey) qs.set("api_key", state.apiKey);
+  const url = `/api/subjects/${state.currentSubject.id}/ask/stream?${qs.toString()}`;
+
+  const es = new EventSource(url);
+  state.copilotEventSource = es;
+
+  es.onmessage = (event) => {
+    const msg = JSON.parse(event.data);
+    if (msg.type === "step") {
+      renderCopilotStep(msg.step);
+    } else if (msg.type === "final") {
+      const resp = msg.response;
+      el("copilotFinalAnswer").innerHTML = `<strong>🤖 Agent Verdict:</strong> ${formatInlineMd(resp.final_answer)}`;
+      el("copilotFinalAnswer").style.display = "block";
+      el("copilotModeBadge").textContent =
+        resp.mode === "gemini_tool_agent" ? "Gemini Tool Agent ✓" : "Local ReAct Agent ✓";
+      el("copilotModeBadge").className = "badge badge-mint";
+
+      const fWrap = el("copilotFollowups");
+      fWrap.innerHTML = (resp.suggested_followups || [])
+        .map((fq) => `<button type="button" class="copilot-chip" data-q="${escapeHtml(fq)}">↪ ${escapeHtml(fq)}</button>`)
+        .join("");
+      fWrap.querySelectorAll(".copilot-chip").forEach((b) => {
+        b.addEventListener("click", () => {
+          el("copilotQuestion").value = b.dataset.q;
+          askCopilotStream(b.dataset.q);
+        });
+      });
+
+      el("copilotAskBtn").disabled = false;
+      es.close();
+      state.copilotEventSource = null;
+    }
+  };
+
+  es.onerror = () => {
+    el("copilotModeBadge").textContent = "Agent Error";
+    el("copilotModeBadge").className = "badge badge-rose";
+    el("copilotAskBtn").disabled = false;
+    es.close();
+    state.copilotEventSource = null;
+  };
+}
+
+function renderCopilotStep(step) {
+  const labels = {
+    thought: "💭 THOUGHT",
+    tool_call: "🛠️ TOOL CALL",
+    observation: "📊 OBSERVATION",
+    reflection: "🔄 REFLECTION",
+  };
+  const tagText = labels[step.kind] || step.kind.toUpperCase();
+
+  let extraJson = "";
+  if (step.kind === "tool_call" && step.tool_args && Object.keys(step.tool_args).length) {
+    extraJson = `<div class="react-json">args: ${escapeHtml(JSON.stringify(step.tool_args))}</div>`;
+  } else if (step.kind === "observation" && step.data && Object.keys(step.data).length) {
+    const compact = JSON.stringify(step.data).slice(0, 220);
+    extraJson = `<div class="react-json">${escapeHtml(compact)}${compact.length >= 220 ? "..." : ""}</div>`;
+  }
+
+  const div = document.createElement("div");
+  div.className = `react-step kind-${step.kind}`;
+  div.innerHTML = `
+    <span class="react-tag">${tagText}</span>
+    <div style="flex:1; min-width:0;">
+      <div>${formatInlineMd(step.content)}</div>
+      ${extraJson}
+    </div>
+  `;
+  el("copilotSteps").appendChild(div);
+}

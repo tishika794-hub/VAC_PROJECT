@@ -917,12 +917,167 @@ body.show-math .math-drawer {
   background: #ffffff;
 }
 
+/* AGENTIC COPILOT CARD */
+.copilot-card {
+  margin-bottom: 18px;
+  border-top: 4px solid var(--indigo);
+  background: linear-gradient(180deg, #ffffff 0%, #f9fbff 100%);
+}
+
+.copilot-input-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.copilot-chips,
+.copilot-followups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.copilot-chip {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid #d0dcf7;
+  background: var(--indigo-soft);
+  color: var(--indigo-dark);
+  cursor: pointer;
+  transition: all 0.12s ease;
+}
+
+.copilot-chip:hover {
+  background: var(--indigo);
+  color: #ffffff;
+  border-color: var(--indigo);
+}
+
+.copilot-stream {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.copilot-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.react-step {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border-radius: 12px;
+  font-size: 13px;
+  border: 1px solid var(--border);
+  background: #ffffff;
+  animation: fadeSlide 0.18s ease-out;
+}
+
+@keyframes fadeSlide {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.react-step.kind-thought,
+.react-step.kind-reflection {
+  background: #f8f6ff;
+  border-color: var(--violet-border);
+}
+
+.react-step.kind-tool_call {
+  background: #eff4ff;
+  border-color: #c5d6ff;
+}
+
+.react-step.kind-observation {
+  background: #f3fcf8;
+  border-color: var(--mint-border);
+}
+
+.react-tag {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.kind-thought .react-tag,
+.kind-reflection .react-tag {
+  background: var(--violet-soft);
+  color: var(--violet);
+}
+
+.kind-tool_call .react-tag {
+  background: var(--indigo);
+  color: #ffffff;
+}
+
+.kind-observation .react-tag {
+  background: var(--mint-soft);
+  color: #087f5b;
+}
+
+.react-json {
+  margin-top: 5px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(22, 28, 45, 0.04);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--muted);
+  overflow-x: auto;
+}
+
+.copilot-answer {
+  margin-top: 12px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: linear-gradient(125deg, #e6fcf5 0%, #edf2ff 100%);
+  border: 1.5px solid var(--mint-border);
+  font-size: 14.5px;
+  line-height: 1.6;
+  color: var(--text);
+}
+
+.copilot-followups {
+  margin-top: 10px;
+}
+
+.simulate-btn {
+  margin-top: 8px;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--indigo);
+  background: var(--indigo-soft);
+  color: var(--indigo);
+  cursor: pointer;
+}
+
+.simulate-btn:hover {
+  background: var(--indigo);
+  color: #ffffff;
+}
+
 @media (max-width: 1020px) {
   .hero-card,
   .verdict-trio,
   .workspace-grid,
   .csv-grid,
-  .bench-cards {
+  .bench-cards,
+  .copilot-input-row {
     grid-template-columns: 1fr;
   }
 }
